@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
-  MAX_PAST_TERMS, addSubject, moveSubject, removePastTerm, removeStudent, removeSubject,
-  renameSubject, resetStarterLists, setAiStyle, setCharLimit, setSubjectGraded, startNewTerm, updateStudent,
+  addSubject, moveSubject, removeStudent, removeSubject,
+  renameSubject, resetStarterLists, setAiStyle, setCharLimit, setSubjectGraded, updateStudent,
 } from '../store';
 import { MAX_STYLE_CHARS } from '../ai';
 import { DEFAULT_AI_STYLE } from '../seed';
@@ -9,14 +9,6 @@ import type { AppData, Pronouns } from '../types';
 import AddStudents from './AddStudents';
 import ClassWriteUp from './ClassWriteUp';
 import ConfirmButton from './ConfirmButton';
-
-/** A likely name for the term being finished, from the month. The teacher can change it. */
-function suggestTermName(date: Date): string {
-  const month = date.getMonth();
-  if (month >= 8 || month === 0) return 'Term 1';
-  if (month <= 3) return 'Term 2';
-  return 'Year end';
-}
 
 interface Props {
   data: AppData;
@@ -27,7 +19,6 @@ interface Props {
 
 export default function Settings({ data, update, passcode, onPasscodeChange }: Props) {
   const [newSubject, setNewSubject] = useState('');
-  const [termName, setTermName] = useState(() => suggestTermName(new Date()));
 
   return (
     <div className="settings">
@@ -139,13 +130,13 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
       </Section>
 
       <Section
-        title="Starter comment lines"
-        intro="Replaces the sections of the built-in subjects with the latest starter lines. Your own subjects and all comments stay. Edits to built-in sections are lost."
+        title="Comment bank"
+        intro="Swaps the comment bank lines for the built-in subjects back to the default lines. Use it to get new default lines after an update, or to undo your edits. Comments you have written are not changed."
       >
         <div>
           <ConfirmButton
-            label="Load latest starter lines"
-            confirmLabel="Click again to replace sections"
+            label="Reset comment bank to default"
+            confirmLabel="Click again to reset"
             className="btn"
             onConfirm={() => update(resetStarterLists)}
           />
@@ -212,42 +203,6 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
         </div>
       </Section>
 
-      <Section
-        title="Start a new term"
-        intro={`Saves this term's comments and levels, then clears them. Students, subjects and comment lines stay. Earlier comments show below the editor. Keeps the last ${MAX_PAST_TERMS} terms.`}
-      >
-        <div className="add-row">
-          <input
-            value={termName}
-            onChange={(e) => setTermName(e.target.value)}
-            aria-label="Name for the term you are finishing"
-          />
-          <ConfirmButton
-            label="Start new term"
-            confirmLabel="Click again to start"
-            className="btn"
-            onConfirm={() => update((d) => startNewTerm(d, termName))}
-          />
-        </div>
-        {data.pastTerms.length > 0 && (
-          <>
-            <h3 className="sub-title">Saved terms</h3>
-            <ul className="settings-rows">
-              {data.pastTerms.map((t) => (
-                <li key={t.id} className="settings-row">
-                  <span className="grow">{t.name}</span>
-                  <ConfirmButton
-                    label="Delete"
-                    confirmLabel="Delete for good?"
-                    className="btn btn-quiet"
-                    onConfirm={() => update((d) => removePastTerm(d, t.id))}
-                  />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Section>
     </div>
   );
 }

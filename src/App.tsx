@@ -31,7 +31,6 @@ export default function App() {
   const [passcode, setPasscode] = useState(loadPasscode);
   const [saveError, setSaveError] = useState(false);
   const [toast, setToast] = useState<{ text: string; error: boolean; at: number } | null>(null);
-  const [showPast, setShowPast] = useState(false);
   const [showWelcome, setShowWelcome] = useState(() => !hasSeenWelcome());
 
   const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), []);
@@ -166,18 +165,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const pastComments =
-    student && subject
-      ? data.pastTerms
-          .map((t) => ({
-            id: t.id,
-            name: t.name,
-            text: t.comments[student.id]?.[subject.id]?.trim() ?? '',
-            level: subject.graded ? t.levels[student.id]?.[subject.id] : undefined,
-          }))
-          .filter((t) => t.text || t.level)
-      : [];
-
   return (
     <div className="app">
       <header className="header">
@@ -254,8 +241,6 @@ export default function App() {
                   subject={subject}
                   comment={comment}
                   level={getLevel(data, student.id, subject.id)}
-                  pastComments={pastComments}
-                  showPast={showPast}
                   charLimit={data.settings.charLimit}
                   passcode={passcode}
                   onPasscodeChange={(code) => {
@@ -267,7 +252,6 @@ export default function App() {
                   status={getStatus(data, student.id, subject)}
                   onDoneChange={(done) => update((d) => setDone(d, student.id, subject.id, done))}
                   onLevelChange={(level) => update((d) => setLevel(d, student.id, subject.id, level))}
-                  onShowPastChange={setShowPast}
                   onCopy={() => copyComment(false)}
                   onCopyNext={upNext ? () => copyComment(true) : undefined}
                   onPrev={prevStudent ? () => setSelectedStudentId(prevStudent.id) : undefined}

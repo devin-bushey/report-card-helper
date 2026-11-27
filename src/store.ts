@@ -255,25 +255,6 @@ export function getStatus(d: AppData, studentId: string, subject: Subject): Stat
   return getComment(d, studentId, subject.id).trim() || getLevel(d, studentId, subject.id) ? 'started' : 'empty';
 }
 
-export const MAX_PAST_TERMS = 3;
-
-/**
- * Starts a new term: saves this term's comments and levels under a name, then clears them.
- * Students, subjects and lists stay. Keeps the newest few terms.
- */
-export function startNewTerm(d: AppData, name: string): AppData {
-  const hasWork =
-    Object.values(d.comments).some((bySubject) => Object.values(bySubject).some((t) => t.trim())) ||
-    Object.values(d.levels).some((bySubject) => Object.keys(bySubject).length > 0);
-  const term = { id: newId(), name: name.trim() || 'Last term', comments: d.comments, levels: d.levels };
-  const pastTerms = hasWork ? [term, ...d.pastTerms].slice(0, MAX_PAST_TERMS) : d.pastTerms;
-  return { ...d, comments: {}, levels: {}, done: {}, pastTerms };
-}
-
-export function removePastTerm(d: AppData, id: string): AppData {
-  return { ...d, pastTerms: d.pastTerms.filter((t) => t.id !== id) };
-}
-
 export function getLevel(d: AppData, studentId: string, subjectId: string): Level | undefined {
   return d.levels[studentId]?.[subjectId];
 }

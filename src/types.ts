@@ -54,7 +54,7 @@ export interface CommentList {
 /** studentId -> subjectId -> value */
 export type ByStudent<T> = Record<string, Record<string, T>>;
 
-/** A finished term, kept so the teacher can look back while writing the next one. */
+/** A finished term. No longer created or shown; kept so older saves load unchanged. */
 export interface PastTerm {
   id: string;
   name: string;

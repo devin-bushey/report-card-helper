@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { askAi, MAX_NOTE_CHARS, WrongPasscodeError, type AiAction } from '../ai';
 import { continueList, toggleList } from '../text';
-import { LEVELS, findLevel, type Level, type Status, type Student, type Subject } from '../types';
+import { LEVELS, type Level, type Status, type Student, type Subject } from '../types';
 
 export const COMMENT_BOX_ID = 'comment-box';
 
@@ -10,22 +10,12 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 const ALT = IS_MAC ? '⌥' : 'Alt';
 
-export interface PastComment {
-  id: string;
-  name: string;
-  text: string;
-  level?: Level;
-}
-
 interface Props {
   student: Student;
   subject: Subject;
   comment: string;
   level: Level | undefined;
   status: Status;
-  /** This student's comments for this subject from earlier terms, newest first. */
-  pastComments: PastComment[];
-  showPast: boolean;
   charLimit: number;
   passcode: string;
   onPasscodeChange: (code: string) => void;
@@ -33,7 +23,6 @@ interface Props {
   onChange: (text: string) => void;
   onLevelChange: (level: Level | undefined) => void;
   onDoneChange: (done: boolean) => void;
-  onShowPastChange: (open: boolean) => void;
   onCopy: () => void;
   onCopyNext?: () => void;
   onPrev?: () => void;
@@ -41,8 +30,8 @@ interface Props {
 }
 
 export default function CommentEditor({
-  student, subject, comment, level, status, pastComments, showPast, charLimit, passcode, onPasscodeChange, aiStyle,
-  onChange, onLevelChange, onDoneChange, onShowPastChange, onCopy, onCopyNext, onPrev, onNext,
+  student, subject, comment, level, status, charLimit, passcode, onPasscodeChange, aiStyle,
+  onChange, onLevelChange, onDoneChange, onCopy, onCopyNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<AiAction | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -309,21 +298,6 @@ export default function CommentEditor({
             </button>
           </div>
         </div>
-      )}
-
-      {pastComments.length > 0 && (
-        <details className="past" open={showPast} onToggle={(e) => onShowPastChange(e.currentTarget.open)}>
-          <summary>{pastComments.length === 1 ? `${pastComments[0].name} comment` : 'Earlier terms'}</summary>
-          {pastComments.map((t) => (
-            <div key={t.id} className="past-term">
-              <p className="past-head">
-                <strong>{t.name}</strong>
-                {t.level && <span className="level-code">{findLevel(t.level)?.label}</span>}
-              </p>
-              {t.text ? <p className="past-text">{t.text}</p> : <p className="muted small">No comment.</p>}
-            </div>
-          ))}
-        </details>
       )}
 
       <p className="muted small shortcuts">

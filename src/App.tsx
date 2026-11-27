@@ -9,7 +9,7 @@ import {
   STORAGE_KEY, getComment, getLevel, getStatus, loadData, loadPasscode,
   parseData, requestPersistentStorage, saveData, savePasscode, setComment, setDone, setLevel,
 } from './store';
-import { appendLine, isUsed, removeLine } from './text';
+import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
 import { copyComment as copyFormatted } from './writeUp';
 import { findLevel, type AppData, type Subject } from './types';
 
@@ -97,8 +97,18 @@ export default function App() {
     update((d) => setComment(d, student.id, subject.id, text));
   };
 
-  const toggleLine = (filledLine: string) => {
-    setCurrentComment(isUsed(comment, filledLine) ? removeLine(comment, filledLine) : appendLine(comment, filledLine));
+  const subjectLists = subject ? data.lists.filter((l) => l.subjectId === subject.id) : [];
+
+  /** Adds or removes a bank line, keeping the comment in section order. */
+  const toggleLine = (listIndex: number, line: string) => {
+    if (!student) return;
+    const sections = subjectLists.map((l) => fillSection(l, student.name, student.pronouns));
+    const kind = sections[listIndex].kind;
+    setCurrentComment(
+      isLineUsed(comment, kind, line)
+        ? removeFromSection(comment, sections, listIndex, line)
+        : addFromSection(comment, sections, listIndex, line),
+    );
   };
 
   const copyComment = async (thenNext: boolean) => {
@@ -257,7 +267,7 @@ export default function App() {
               )}
               <CommentBank
                 subjectId={subject.id}
-                lists={data.lists.filter((l) => l.subjectId === subject.id)}
+                lists={subjectLists}
                 studentName={student?.name}
                 pronouns={student?.pronouns}
                 comment={comment}

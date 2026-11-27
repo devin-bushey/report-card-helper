@@ -4,7 +4,7 @@ A simple web app for writing report card comments. Built for a Grade 2/3 French 
 
 - Build lists of common comments for each subject. Starter lists follow the BC curriculum: each subject's Curricular Competencies, the Core Competencies (General tab), and the Provincial Proficiency Scale.
 - Click lines to add them to a student's comment. Click again to remove.
-- `{name}` in a line becomes the student's name. `{their}`, `{them}` and `{themselves}` follow the student's pronouns. Lines ending in `:` and list items starting with `• ` (or `- `) go on their own line. In the comment box, Enter continues a list and **• List** turns lines into a list. Copy pastes real bullets and bold labels into Google Docs, and `•` lines into plain text boxes.
+- `{name}` in a line becomes the student's name. `{their}`, `{them}` and `{themselves}` follow the student's pronouns. Each section has a type: **Sentences** join the paragraph, **Paragraph** starts a new one, and **List** adds a bullet under the section's intro lines (like "{name} is able to:" and "Writing:"), added once. Clicked lines go in section order, whatever order they're clicked in, and removing a list's last bullet removes its intro lines. In the comment box, Enter continues a list and **• List** turns lines into a list. Copy pastes real bullets and bold labels into Google Docs, and `•` lines into plain text boxes.
 - Pick each student's Proficiency Scale level (or IE) per subject. It is kept apart from the comment, like on the report.
 - Starter lines follow the teacher's own style. Subjects use SD61's feedback order: This term, Is able to, Working on, Moving forward. Settings can load the latest starter lines into saved data.
 - Paste a class list (one name per line) to add every student at once.

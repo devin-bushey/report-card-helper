@@ -69,8 +69,13 @@ export function restoreName(text: string, name: string): string {
 export function removeLine(comment: string, line: string): string {
   const i = comment.indexOf(line);
   if (i < 0 || !line) return comment;
+  return removeAt(comment, i, line.length);
+}
+
+/** Removes text at a position. A line on its own row takes its line break with it. */
+export function removeAt(comment: string, i: number, length: number): string {
   let start = i;
-  let end = i + line.length;
+  let end = i + length;
   // A line on its own row (a bullet or heading) takes its line break with it.
   const ownRow = (start === 0 || comment[start - 1] === '\n') && (end === comment.length || comment[end] === '\n');
   if (ownRow) {

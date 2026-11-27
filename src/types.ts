@@ -34,10 +34,20 @@ export interface CommentItem {
   text: string;
 }
 
+/**
+ * How a clicked line goes into the comment.
+ * sentences: joins the current paragraph. paragraph: starts its own paragraph.
+ * list: a bullet, with the section's intro lines added above the first one.
+ */
+export type SectionKind = 'sentences' | 'paragraph' | 'list';
+
 export interface CommentList {
   id: string;
   subjectId: string;
   title: string;
+  kind: SectionKind;
+  /** List sections only: lines added once above the bullets, e.g. "{name} is able to:" and "Writing:". */
+  intro: string[];
   items: CommentItem[];
 }
 
@@ -53,7 +63,7 @@ export interface PastTerm {
 }
 
 export interface AppData {
-  version: 6;
+  version: 7;
   subjects: Subject[];
   lists: CommentList[];
   students: Student[];

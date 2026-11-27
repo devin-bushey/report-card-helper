@@ -1,8 +1,25 @@
 import { useState } from 'react';
-import { addItem, addList, moveList, removeItem, removeList, renameList, updateItem } from '../store';
-import { fillLine, isBullet, isLabel, isUsed, stripBullet } from '../text';
-import type { AppData, CommentList, Pronouns } from '../types';
+import { fillSection, isLineUsed } from '../compose';
+import {
+  addItem,
+  addList,
+  moveList,
+  removeItem,
+  removeList,
+  renameList,
+  setListIntro,
+  setListKind,
+  updateItem,
+} from '../store';
+import { isBullet, isLabel, stripBullet } from '../text';
+import type { AppData, CommentList, Pronouns, SectionKind } from '../types';
 import ConfirmButton from './ConfirmButton';
+
+const KIND_LABEL: Record<SectionKind, string> = {
+  sentences: 'Sentences: join the paragraph',
+  paragraph: 'Paragraph: starts a new paragraph',
+  list: 'List: bullets under intro lines',
+};
 
 interface Props {
   subjectId: string;
@@ -10,7 +27,8 @@ interface Props {
   studentName: string | undefined;
   pronouns: Pronouns | undefined;
   comment: string;
-  onToggleLine: (filledLine: string) => void;
+  /** The section's position in the list and the filled-in line. */
+  onToggleLine: (listIndex: number, line: string) => void;
   update: (fn: (d: AppData) => AppData) => void;
 }
 
@@ -26,7 +44,11 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
       ...d,
       lists: d.lists.map((l) =>
         l.subjectId === subjectId
-          ? { ...l, title: l.title.trim() || 'Untitled section', items: l.items.filter((i) => i.text.trim()) }
+          ? {
+              ...l,
+              title: l.title.trim() || 'Untitled section',
+              items: l.items.filter((i) => i.text.trim()),
+            }
           : l,
       ),
     }));
@@ -70,8 +92,8 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
         <>
           <p className="muted small">
             Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> for the student's name, and{' '}
-            <code>{'{their}'}</code>, <code>{'{them}'}</code> or <code>{'{themselves}'}</code> for pronouns. Start a line
-            with <code>• </code> or <code>- </code> for a bullet.
+            <code>{'{their}'}</code>, <code>{'{them}'}</code> or <code>{'{themselves}'}</code> for pronouns. Start a
+            line with <code>• </code> or <code>- </code> for a bullet. Each section's type sets how its lines are added.
           </p>
           <form className="add-row add-section" onSubmit={submitSection}>
             <input
@@ -89,114 +111,159 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
         !studentName && <p className="muted small">Pick a student, then click a line to add it.</p>
       )}
 
-      {lists.length === 0 && !editing && <p className="muted small">No sections yet. Click "Edit sections" to add one.</p>}
+      {lists.length === 0 && !editing && (
+        <p className="muted small">No sections yet. Click "Edit sections" to add one.</p>
+      )}
 
-      {lists.map((list, index) => (
-        <div key={list.id} className="bank-list">
-          {editing ? (
-            <div className="bank-list-edit-head">
-              <input
-                className="list-title-input"
-                value={list.title}
-                onChange={(e) => update((d) => renameList(d, list.id, e.target.value))}
-                aria-label="Section title"
-              />
-              <button
-                type="button"
-                className="btn btn-quiet"
-                disabled={index === 0}
-                onClick={() => update((d) => moveList(d, list.id, -1))}
-                aria-label={`Move ${list.title} up`}
-                title="Move up"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="btn btn-quiet"
-                disabled={index === lists.length - 1}
-                onClick={() => update((d) => moveList(d, list.id, 1))}
-                aria-label={`Move ${list.title} down`}
-                title="Move down"
-              >
-                ↓
-              </button>
-              <ConfirmButton
-                label="Delete"
-                confirmLabel="Delete section?"
-                className="btn btn-quiet"
-                title="Delete this section and its lines"
-                onConfirm={() => update((d) => removeList(d, list.id))}
-              />
-            </div>
-          ) : (
-            <h3 className="bank-list-title">{list.title}</h3>
-          )}
+      {lists.map((list, index) => {
+        const filled = fillSection(list, studentName ?? 'Student', pronouns);
+        return (
+          <div key={list.id} className={`bank-list bank-list-${list.kind}`}>
+            {editing ? (
+              <div className="bank-list-edit-head">
+                <input
+                  className="list-title-input"
+                  value={list.title}
+                  onChange={(e) => update((d) => renameList(d, list.id, e.target.value))}
+                  aria-label="Section title"
+                />
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  disabled={index === 0}
+                  onClick={() => update((d) => moveList(d, list.id, -1))}
+                  aria-label={`Move ${list.title} up`}
+                  title="Move up"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  disabled={index === lists.length - 1}
+                  onClick={() => update((d) => moveList(d, list.id, 1))}
+                  aria-label={`Move ${list.title} down`}
+                  title="Move down"
+                >
+                  ↓
+                </button>
+                <ConfirmButton
+                  label="Delete"
+                  confirmLabel="Delete section?"
+                  className="btn btn-quiet"
+                  title="Delete this section and its lines"
+                  onConfirm={() => update((d) => removeList(d, list.id))}
+                />
+              </div>
+            ) : (
+              <h3 className="bank-list-title">{list.title}</h3>
+            )}
 
-          <ul className="bank-items">
-            {list.items.map((item) => {
-              if (editing) {
-                return (
-                  <li key={item.id} className="bank-item-edit">
+            {editing && (
+              <div className="section-type">
+                <select
+                  value={list.kind}
+                  onChange={(e) => update((d) => setListKind(d, list.id, e.target.value as SectionKind))}
+                  aria-label={`Type of ${list.title}`}
+                >
+                  {(Object.keys(KIND_LABEL) as SectionKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                {list.kind === 'list' && (
+                  <label className="section-intro">
+                    <span className="small muted">Intro lines, added once above the bullets (one per line)</span>
                     <textarea
-                      value={item.text}
                       rows={2}
-                      onChange={(e) => update((d) => updateItem(d, list.id, item.id, e.target.value))}
-                      aria-label="Comment line"
+                      value={list.intro.join('\n')}
+                      placeholder={'{name} is able to:\nWriting:'}
+                      onChange={(e) => update((d) => setListIntro(d, list.id, e.target.value.split('\n')))}
                     />
+                  </label>
+                )}
+              </div>
+            )}
+
+            {!editing && list.kind === 'list' && filled.intro.length > 0 && (
+              <p className="bank-intro">{filled.intro.join(' ')}</p>
+            )}
+
+            <ul className="bank-items">
+              {list.items.map((item, k) => {
+                if (editing) {
+                  return (
+                    <li key={item.id} className="bank-item-edit">
+                      <textarea
+                        value={item.text}
+                        rows={2}
+                        onChange={(e) => update((d) => updateItem(d, list.id, item.id, e.target.value))}
+                        aria-label="Comment line"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-quiet"
+                        onClick={() => update((d) => removeItem(d, list.id, item.id))}
+                        aria-label="Delete line"
+                        title="Delete line"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  );
+                }
+                const line = filled.lines[k];
+                const used = studentName !== undefined && isLineUsed(comment, list.kind, line);
+                const bullet = list.kind === 'list' || isBullet(line);
+                const label = list.kind !== 'list' && isLabel(line);
+                return (
+                  <li key={item.id}>
                     <button
                       type="button"
-                      className="btn btn-quiet"
-                      onClick={() => update((d) => removeItem(d, list.id, item.id))}
-                      aria-label="Delete line"
-                      title="Delete line"
+                      className={`bank-item ${used ? 'bank-item-used' : ''} ${bullet ? 'bank-item-bullet' : ''} ${label ? 'bank-item-label' : ''}`}
+                      disabled={!studentName}
+                      onClick={() => onToggleLine(index, line)}
+                      title={used ? 'Click to remove from the comment' : 'Click to add to the comment'}
                     >
-                      ×
+                      <span className="bank-item-icon" aria-hidden="true">
+                        {used ? '✓' : '+'}
+                      </span>
+                      <span>{bullet ? stripBullet(line) : line}</span>
                     </button>
                   </li>
                 );
-              }
-              const filled = fillLine(item.text, studentName ?? 'Student', pronouns);
-              const used = studentName !== undefined && isUsed(comment, filled);
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={`bank-item ${used ? 'bank-item-used' : ''} ${isBullet(filled) ? 'bank-item-bullet' : ''} ${isLabel(filled) ? 'bank-item-label' : ''}`}
-                    disabled={!studentName}
-                    onClick={() => onToggleLine(filled)}
-                    title={used ? 'Click to remove from the comment' : 'Click to add to the comment'}
-                  >
-                    <span className="bank-item-icon" aria-hidden="true">{used ? '✓' : '+'}</span>
-                    <span>{isBullet(filled) ? stripBullet(filled) : filled}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+              })}
+            </ul>
 
-          {editing && (
-            <form
-              className="add-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitItem(list.id);
-              }}
-            >
-              <input
-                value={newItems[list.id] ?? ''}
-                onChange={(e) => setNewItems((prev) => ({ ...prev, [list.id]: e.target.value }))}
-                placeholder="New line, e.g. {name} reads with expression."
-                aria-label={`New line for ${list.title}`}
-                autoFocus={list.id === focusSectionId}
-              />
-              <button type="submit" className="btn">
-                Add
-              </button>
-            </form>
-          )}
-        </div>
-      ))}
+            {editing && (
+              <form
+                className="add-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitItem(list.id);
+                }}
+              >
+                <input
+                  value={newItems[list.id] ?? ''}
+                  onChange={(e) =>
+                    setNewItems((prev) => ({
+                      ...prev,
+                      [list.id]: e.target.value,
+                    }))
+                  }
+                  placeholder="New line, e.g. {name} reads with expression."
+                  aria-label={`New line for ${list.title}`}
+                  autoFocus={list.id === focusSectionId}
+                />
+                <button type="submit" className="btn">
+                  Add
+                </button>
+              </form>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

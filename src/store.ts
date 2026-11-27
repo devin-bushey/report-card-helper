@@ -1,7 +1,7 @@
 import {
   createSeedData, createStarterSubject, DEFAULT_AI_STYLE, oldProficiencyLines, starterGraded, starterListsFor,
 } from './seed';
-import type { AppData, ByStudent, CommentList, Level, Pronouns, Status, Student, Subject } from './types';
+import type { AppData, ByStudent, CommentList, Level, Pronouns, SectionKind, Status, Student, Subject } from './types';
 
 export const STORAGE_KEY = 'report-card-helper:data';
 const PASSCODE_KEY = 'report-card-helper:passcode';
@@ -69,6 +69,8 @@ export function parseData(json: string): AppData {
     levels: data.levels ?? {},
     // Version 6 added done flags. Older comments start as Started, never Done.
     done: data.done ?? {},
+    // Version 7 added section types. Older sections keep working as plain sentences.
+    lists: data.lists.map((l) => (l.kind ? l : { ...l, kind: 'sentences' as const, intro: [] })),
     pastTerms: data.pastTerms ?? [],
   };
   if (version < 5) data = upgradeProficiency(data);
@@ -77,7 +79,7 @@ export function parseData(json: string): AppData {
   return { ...data, subjects, version: CURRENT_VERSION };
 }
 
-const CURRENT_VERSION = 6;
+const CURRENT_VERSION = 7;
 const LEVEL_IN_TEXT = /\bis (Emerging|Developing|Proficient|Extending) in\b/g;
 
 const sameLines = (a: string[], b: string[]) => a.length === b.length && b.every((line) => a.includes(line));
@@ -284,7 +286,16 @@ function mapList(d: AppData, listId: string, fn: (l: CommentList) => CommentList
 }
 
 export function addList(d: AppData, subjectId: string, title: string, id: string = newId()): AppData {
-  return { ...d, lists: [...d.lists, { id, subjectId, title: title.trim(), items: [] }] };
+  const list: CommentList = { id, subjectId, title: title.trim(), kind: 'paragraph', intro: [], items: [] };
+  return { ...d, lists: [...d.lists, list] };
+}
+
+export function setListKind(d: AppData, listId: string, kind: SectionKind): AppData {
+  return mapList(d, listId, (l) => ({ ...l, kind }));
+}
+
+export function setListIntro(d: AppData, listId: string, intro: string[]): AppData {
+  return mapList(d, listId, (l) => ({ ...l, intro }));
 }
 
 /** Moves a section up or down among the sections of the same subject. */

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import ClassWriteUp from './components/ClassWriteUp';
+import Welcome from './components/Welcome';
 import CommentBank from './components/CommentBank';
 import CommentEditor, { COMMENT_BOX_ID } from './components/CommentEditor';
 import Settings from './components/Settings';
 import StudentList from './components/StudentList';
 import SubjectTabs from './components/SubjectTabs';
 import {
-  STORAGE_KEY, getComment, getLevel, getStatus, loadData, loadPasscode,
+  STORAGE_KEY, getComment, hasSeenWelcome, markWelcomeSeen, getLevel, getStatus, loadData, loadPasscode,
   parseData, requestPersistentStorage, saveData, savePasscode, setComment, setDone, setLevel,
 } from './store';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
@@ -31,6 +32,7 @@ export default function App() {
   const [saveError, setSaveError] = useState(false);
   const [toast, setToast] = useState<{ text: string; error: boolean; at: number } | null>(null);
   const [showPast, setShowPast] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => !hasSeenWelcome());
 
   const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), []);
 
@@ -197,6 +199,9 @@ export default function App() {
           <button type="button" className={`view ${view === 'settings' ? 'view-active' : ''}`} onClick={() => setView('settings')}>
             Settings
           </button>
+          <button type="button" className="view" onClick={() => setShowWelcome(true)}>
+            Help
+          </button>
         </nav>
       </header>
 
@@ -283,6 +288,15 @@ export default function App() {
             <p className="muted">No subjects yet. Add one in Settings.</p>
           )}
         </main>
+      )}
+
+      {showWelcome && (
+        <Welcome
+          onClose={() => {
+            markWelcomeSeen();
+            setShowWelcome(false);
+          }}
+        />
       )}
 
       <div className="toast-wrap" role="status" aria-live="polite">

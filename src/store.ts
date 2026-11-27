@@ -5,6 +5,7 @@ import type { AppData, ByStudent, CommentList, Level, Pronouns, SectionKind, Sta
 
 export const STORAGE_KEY = 'report-card-helper:data';
 const PASSCODE_KEY = 'report-card-helper:passcode';
+const WELCOMED_KEY = 'report-card-helper:welcomed';
 
 const newId = () => crypto.randomUUID();
 
@@ -36,6 +37,10 @@ export function requestPersistentStorage(): void {
 
 export const loadPasscode = () => localStorage.getItem(PASSCODE_KEY) ?? '';
 export const savePasscode = (code: string) => localStorage.setItem(PASSCODE_KEY, code);
+
+/** Whether the welcome guide has been shown in this browser. Kept apart from the comment data. */
+export const hasSeenWelcome = () => localStorage.getItem(WELCOMED_KEY) === '1';
+export const markWelcomeSeen = () => localStorage.setItem(WELCOMED_KEY, '1');
 
 /** Parses and checks saved data. Throws on anything unexpected. */
 export function parseData(json: string): AppData {

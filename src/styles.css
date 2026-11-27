@@ -39,6 +39,12 @@ kbd {
 .overall-bar { width: 120px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .overall-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.3s; }
 .views { display: flex; gap: 4px; }
+.welcome { max-width: 560px; width: calc(100% - 32px); border: none; border-radius: 14px; padding: 24px 28px; color: var(--text); background: var(--panel); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
+.welcome::backdrop { background: rgba(31, 42, 36, 0.35); }
+.welcome h2 { margin: 0 0 4px; font-size: 20px; color: var(--accent); }
+.welcome p { margin: 8px 0; }
+.welcome-steps { margin: 14px 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
+.welcome-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
 .view {
   border: 0; background: none; padding: 6px 14px; border-radius: 999px; cursor: pointer; color: var(--muted);
 }

@@ -22,6 +22,9 @@ interface AiRequest {
 }
 
 /** Sends the comment to the AI with the student's name removed, then puts the name back. */
+/** Thrown when the passcode is wrong, so the editor can ask for it again. */
+export class WrongPasscodeError extends Error {}
+
 export async function askAi({ action, comment, studentName, pronouns, charLimit, passcode, style, note = '' }: AiRequest): Promise<string> {
   const hide = (text: string) => anonymize(text, studentName);
   let res: Response;
@@ -43,6 +46,7 @@ export async function askAi({ action, comment, studentName, pronouns, charLimit,
   }
 
   const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+  if (res.status === 401) throw new WrongPasscodeError(data.error ?? 'Wrong passcode.');
   if (!res.ok || !data.text) {
     throw new Error(data.error ?? `The AI request failed (${res.status}).`);
   }

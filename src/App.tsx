@@ -249,6 +249,10 @@ export default function App() {
                   showPast={showPast}
                   charLimit={data.settings.charLimit}
                   passcode={passcode}
+                  onPasscodeChange={(code) => {
+                    setPasscode(code);
+                    savePasscode(code);
+                  }}
                   aiStyle={data.settings.aiStyle}
                   onChange={setCurrentComment}
                   status={getStatus(data, student.id, subject)}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { askAi, MAX_NOTE_CHARS, type AiAction } from '../ai';
+import { askAi, MAX_NOTE_CHARS, WrongPasscodeError, type AiAction } from '../ai';
 import { continueList, toggleList } from '../text';
 import { LEVELS, findLevel, type Level, type Status, type Student, type Subject } from '../types';
 
@@ -28,6 +28,7 @@ interface Props {
   showPast: boolean;
   charLimit: number;
   passcode: string;
+  onPasscodeChange: (code: string) => void;
   aiStyle: string;
   onChange: (text: string) => void;
   onLevelChange: (level: Level | undefined) => void;
@@ -40,7 +41,7 @@ interface Props {
 }
 
 export default function CommentEditor({
-  student, subject, comment, level, status, pastComments, showPast, charLimit, passcode, aiStyle,
+  student, subject, comment, level, status, pastComments, showPast, charLimit, passcode, onPasscodeChange, aiStyle,
   onChange, onLevelChange, onDoneChange, onShowPastChange, onCopy, onCopyNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<AiAction | null>(null);
@@ -54,11 +55,16 @@ export default function CommentEditor({
   const empty = !comment.trim();
   const done = status === 'done';
 
-  const runAi = async (action: AiAction) => {
-    if (!passcode) {
-      setAiError('Add the AI passcode in Settings first.');
+  // Asks for the passcode in place, then runs the action that needed it.
+  const [askCode, setAskCode] = useState<{ action: AiAction; wrong: boolean } | null>(null);
+  const [codeInput, setCodeInput] = useState('');
+
+  const runAi = async (action: AiAction, code = passcode) => {
+    if (!code) {
+      setAskCode({ action, wrong: false });
       return;
     }
+    setAskCode(null);
     setAiBusy(action);
     setAiError(null);
     setSuggestion(null);
@@ -69,13 +75,16 @@ export default function CommentEditor({
         studentName: student.name,
         pronouns: student.pronouns,
         charLimit,
-        passcode,
+        passcode: code,
         style: aiStyle,
         note: aiNote,
       });
       setSuggestion(text);
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'The AI request failed.');
+      if (err instanceof WrongPasscodeError) {
+        setAskCode({ action, wrong: true });
+        setCodeInput('');
+      } else setAiError(err instanceof Error ? err.message : 'The AI request failed.');
     } finally {
       setAiBusy(null);
     }
@@ -243,6 +252,42 @@ export default function CommentEditor({
           <p className="muted small">{student.name}'s name is hidden from the AI, but other names are not.</p>
         )}
       </form>
+
+      {askCode && (
+        <form
+          className="passcode-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const code = codeInput.trim();
+            if (!code) return;
+            onPasscodeChange(code);
+            void runAi(askCode.action, code);
+          }}
+        >
+          <p className="small">
+            {askCode.wrong
+              ? "That passcode didn't work. Try again."
+              : 'Enter the AI passcode to use Polish and Shorten. You only need to do this once.'}
+          </p>
+          <div className="passcode-row">
+            <input
+              type="password"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              placeholder="Passcode"
+              aria-label="AI passcode"
+              autoComplete="off"
+              autoFocus
+            />
+            <button type="submit" className="btn btn-primary" disabled={!codeInput.trim()}>
+              Save and {askCode.action === 'polish' ? 'polish' : 'shorten'}
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setAskCode(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       {aiError && <p className="error small">{aiError}</p>}
 

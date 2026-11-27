@@ -35,6 +35,8 @@ kbd {
   padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--border);
 }
 .logo { font-size: 18px; margin: 0; color: var(--accent); }
+.logo button { all: unset; cursor: pointer; }
+.logo button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .overall { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-left: auto; margin-right: 16px; }
 .overall-bar { width: 120px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .overall-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.3s; }
@@ -237,10 +239,14 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .add-section { margin-top: 4px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 
 /* Settings */
-.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; align-items: start; }
+.settings { display: grid; gap: 14px; max-width: 920px; margin: 0 auto; }
+.settings-section { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.settings-intro p { margin: 6px 0 0; line-height: 1.5; }
+.settings-body { display: grid; gap: 12px; min-width: 0; }
+.settings-body .field { margin: 0; }
 .settings-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .settings-row { display: flex; gap: 6px; align-items: center; }
-.settings-row > input { flex: 1; }
+.settings-row > input { flex: 1; min-width: 0; }
 .settings-row .grow { flex: 1; }
 .check-label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .sub-title { font-size: 13px; margin: 14px 0 6px; }
@@ -307,4 +313,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 @media (max-width: 560px) {
   .workspace { grid-template-columns: 1fr; }
   .bank { position: static; max-height: none; }
+}
+
+/* Settings: stack each section's title above its controls in narrow windows. */
+@media (max-width: 760px) {
+  .settings-section { grid-template-columns: 1fr; gap: 10px; }
 }

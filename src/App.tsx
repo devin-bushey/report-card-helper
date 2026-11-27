@@ -181,7 +181,11 @@ export default function App() {
   return (
     <div className="app">
       <header className="header">
-        <h1 className="logo">Report Card Helper</h1>
+        <h1 className="logo">
+          <button type="button" onClick={() => setView('write')} title="Go to Write">
+            Report Card Helper
+          </button>
+        </h1>
         {totalNeeded > 0 && (
           <div className="overall" title="Comments done across every subject">
             <div className="overall-bar" aria-hidden="true">

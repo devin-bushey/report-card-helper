@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   MAX_PAST_TERMS, addSubject, moveSubject, removePastTerm, removeStudent, removeSubject,
   renameSubject, resetStarterLists, setAiStyle, setCharLimit, setSubjectGraded, startNewTerm, updateStudent,
@@ -31,51 +31,72 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
 
   return (
     <div className="settings">
-      <section className="panel">
-        <h2 className="panel-title">Students</h2>
-        <p className="muted small">Pronouns are only used when the AI rewrites a comment.</p>
-        <ul className="settings-rows">
-          {data.students.map((s) => (
-            <li key={s.id} className="settings-row">
-              <input
-                value={s.name}
-                onChange={(e) => update((d) => updateStudent(d, s.id, { name: e.target.value }))}
-                aria-label="Student name"
-              />
-              <select
-                value={s.pronouns}
-                onChange={(e) => update((d) => updateStudent(d, s.id, { pronouns: e.target.value as Pronouns }))}
-                aria-label={`Pronouns for ${s.name}`}
-              >
-                <option value="they">they/them</option>
-                <option value="she">she/her</option>
-                <option value="he">he/him</option>
-              </select>
-              <ConfirmButton
-                label="Remove"
-                confirmLabel="Remove and delete comments?"
-                className="btn btn-quiet"
-                onConfirm={() => update((d) => removeStudent(d, s.id))}
-              />
-            </li>
-          ))}
-        </ul>
+      <Section
+        title="Students"
+        intro={
+          <>
+            Paste a list with one name per line to add the whole class. Pronouns fill in {'{their}'} and similar words in
+            comment lines, and guide the AI.
+          </>
+        }
+      >
+        {data.students.length === 0 ? (
+          <p className="muted small">No students yet.</p>
+        ) : (
+          <ul className="settings-rows">
+            {data.students.map((s) => (
+              <li key={s.id} className="settings-row">
+                <input
+                  value={s.name}
+                  onChange={(e) => update((d) => updateStudent(d, s.id, { name: e.target.value }))}
+                  aria-label="Student name"
+                />
+                <select
+                  value={s.pronouns}
+                  onChange={(e) => update((d) => updateStudent(d, s.id, { pronouns: e.target.value as Pronouns }))}
+                  aria-label={`Pronouns for ${s.name}`}
+                >
+                  <option value="they">they/them</option>
+                  <option value="she">she/her</option>
+                  <option value="he">he/him</option>
+                </select>
+                <ConfirmButton
+                  label="Remove"
+                  confirmLabel="Remove and delete comments?"
+                  className="btn btn-quiet"
+                  onConfirm={() => update((d) => removeStudent(d, s.id))}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
         <AddStudents students={data.students} update={update} />
-        <p className="muted small">Paste a list with one name per line to add the whole class.</p>
-      </section>
+      </Section>
 
-      <section className="panel">
-        <h2 className="panel-title">Subjects</h2>
-        <p className="muted small">Tick Proficiency for subjects that get a Proficiency Scale level.</p>
+      <Section title="Subjects" intro="The tabs on the Write page, in this order. Tick Proficiency for subjects that get a Proficiency Scale level.">
         <ul className="settings-rows">
           {data.subjects.map((s, i) => (
             <li key={s.id} className="settings-row">
-              <input value={s.name} onChange={(e) => update((d) => renameSubject(d, s.id, e.target.value))} aria-label="Subject name" />
+              <input
+                value={s.name}
+                onChange={(e) => update((d) => renameSubject(d, s.id, e.target.value))}
+                aria-label="Subject name"
+              />
               <label className="check-label">
-                <input type="checkbox" checked={s.graded} onChange={(e) => update((d) => setSubjectGraded(d, s.id, e.target.checked))} />
+                <input
+                  type="checkbox"
+                  checked={s.graded}
+                  onChange={(e) => update((d) => setSubjectGraded(d, s.id, e.target.checked))}
+                />
                 Proficiency
               </label>
-              <button type="button" className="btn btn-quiet" disabled={i === 0} onClick={() => update((d) => moveSubject(d, s.id, -1))} aria-label={`Move ${s.name} up`}>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                disabled={i === 0}
+                onClick={() => update((d) => moveSubject(d, s.id, -1))}
+                aria-label={`Move ${s.name} up`}
+              >
                 ↑
               </button>
               <button
@@ -105,24 +126,33 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
             setNewSubject('');
           }}
         >
-          <input value={newSubject} onChange={(e) => setNewSubject(e.target.value)} placeholder="Subject name, e.g. Career Education" aria-label="New subject name" />
-          <button type="submit" className="btn">Add subject</button>
+          <input
+            value={newSubject}
+            onChange={(e) => setNewSubject(e.target.value)}
+            placeholder="Subject name, e.g. Career Education"
+            aria-label="New subject name"
+          />
+          <button type="submit" className="btn">
+            Add subject
+          </button>
         </form>
-        <h3 className="sub-title">Starter comment lines</h3>
-        <p className="muted small">
-          Replaces the sections of the built-in subjects with the latest starter lines. Your own subjects and all comments
-          stay. Edits to built-in sections are lost.
-        </p>
-        <ConfirmButton
-          label="Load latest starter lines"
-          confirmLabel="Click again to replace sections"
-          className="btn"
-          onConfirm={() => update(resetStarterLists)}
-        />
-      </section>
+      </Section>
 
-      <section className="panel">
-        <h2 className="panel-title">Report card</h2>
+      <Section
+        title="Starter comment lines"
+        intro="Replaces the sections of the built-in subjects with the latest starter lines. Your own subjects and all comments stay. Edits to built-in sections are lost."
+      >
+        <div>
+          <ConfirmButton
+            label="Load latest starter lines"
+            confirmLabel="Click again to replace sections"
+            className="btn"
+            onConfirm={() => update(resetStarterLists)}
+          />
+        </div>
+      </Section>
+
+      <Section title="Report card" intro="Match the limit to the one in MyEducation BC.">
         <label className="field">
           <span>Character limit per comment</span>
           <input
@@ -136,26 +166,41 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
             }}
           />
         </label>
-        <p className="muted small">Match this to the limit in MyEducation BC.</p>
         <ClassWriteUp data={data} />
-      </section>
+      </Section>
 
-      <section className="panel">
-        <h2 className="panel-title">AI helper</h2>
+      <Section
+        title="AI helper"
+        intro={
+          <>
+            Polish and Shorten send only the comment text. The student's name is swapped for "[Student]" first, so names
+            never leave this computer.
+          </>
+        }
+      >
         <label className="field">
           <span>Passcode</span>
-          <input type="password" value={passcode} onChange={(e) => onPasscodeChange(e.target.value)} autoComplete="off" />
+          <input
+            type="password"
+            value={passcode}
+            onChange={(e) => onPasscodeChange(e.target.value)}
+            autoComplete="off"
+          />
         </label>
         <label className="field field-wide">
           <span>Style notes</span>
           <textarea
-            rows={6}
+            rows={7}
             value={data.settings.aiStyle}
             maxLength={MAX_STYLE_CHARS}
             onChange={(e) => update((d) => setAiStyle(d, e.target.value))}
           />
         </label>
-        <div className="actions">
+        <p className="muted small">
+          Added to every Polish and Shorten. Blank uses the default. The AI always keeps your meaning and BC terms like
+          Proficient.
+        </p>
+        <div>
           <button
             type="button"
             className="btn btn-quiet"
@@ -165,24 +210,18 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
             Reset to default
           </button>
         </div>
-        <p className="muted small">
-          Added to every Polish and Shorten. Blank uses the default. The AI always keeps your meaning, keeps BC terms like
-          Proficient, and never sees the student's name.
-        </p>
-        <p className="muted small">
-          Polish and Shorten send only the comment text. The student's name is swapped for "[Student]" first, so names never
-          leave this computer.
-        </p>
-      </section>
+      </Section>
 
-      <section className="panel">
-        <h2 className="panel-title">Start a new term</h2>
-        <p className="small">
-          Saves this term's comments and levels, then clears them. Students, subjects and comment lists stay. While writing,
-          open a student's earlier comment below the editor. Keeps the last {MAX_PAST_TERMS} terms.
-        </p>
+      <Section
+        title="Start a new term"
+        intro={`Saves this term's comments and levels, then clears them. Students, subjects and comment lines stay. Earlier comments show below the editor. Keeps the last ${MAX_PAST_TERMS} terms.`}
+      >
         <div className="add-row">
-          <input value={termName} onChange={(e) => setTermName(e.target.value)} aria-label="Name for the term you are finishing" />
+          <input
+            value={termName}
+            onChange={(e) => setTermName(e.target.value)}
+            aria-label="Name for the term you are finishing"
+          />
           <ConfirmButton
             label="Start new term"
             confirmLabel="Click again to start"
@@ -208,7 +247,20 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
             </ul>
           </>
         )}
-      </section>
+      </Section>
     </div>
+  );
+}
+
+/** One settings group: title and explanation on the left, controls on the right. */
+function Section({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
+  return (
+    <section className="panel settings-section">
+      <div className="settings-intro">
+        <h2 className="panel-title">{title}</h2>
+        <p className="muted small">{intro}</p>
+      </div>
+      <div className="settings-body">{children}</div>
+    </section>
   );
 }

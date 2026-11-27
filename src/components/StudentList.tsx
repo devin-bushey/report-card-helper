@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Student } from '../types';
 
 interface Props {
@@ -7,9 +7,10 @@ interface Props {
   onSelect: (id: string) => void;
   onAdd: (name: string) => void;
   hasComment: (studentId: string) => boolean;
+  children?: ReactNode;
 }
 
-export default function StudentList({ students, selectedId, onSelect, onAdd, hasComment }: Props) {
+export default function StudentList({ students, selectedId, onSelect, onAdd, hasComment, children }: Props) {
   const [name, setName] = useState('');
 
   const submit = (e: React.FormEvent) => {
@@ -43,6 +44,7 @@ export default function StudentList({ students, selectedId, onSelect, onAdd, has
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Student name" aria-label="New student name" />
         <button type="submit" className="btn">Add</button>
       </form>
+      {children}
     </section>
   );
 }

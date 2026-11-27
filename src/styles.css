@@ -162,3 +162,6 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .field-wide textarea { resize: vertical; }
 .ai-note { display: flex; flex-direction: column; gap: 4px; }
 .ai-note p { margin: 0; }
+.class-writeup { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.class-writeup .btn { width: 100%; }
+.class-writeup p { margin: 6px 0 0; }

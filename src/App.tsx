@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import ClassWriteUp from './components/ClassWriteUp';
 import CommentBank from './components/CommentBank';
 import CommentEditor from './components/CommentEditor';
 import Settings from './components/Settings';
@@ -111,7 +112,9 @@ export default function App() {
                 onSelect={setSelectedStudentId}
                 onAdd={(name) => update((d) => addStudent(d, name))}
                 hasComment={(id) => getComment(data, id, subject.id).trim().length > 0}
-              />
+              >
+                <ClassWriteUp data={data} />
+              </StudentList>
               {student ? (
                 <CommentEditor
                   key={`${student.id}:${subject.id}`}

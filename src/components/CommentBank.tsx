@@ -21,6 +21,22 @@ const KIND_LABEL: Record<SectionKind, string> = {
   list: 'List: bullets under intro lines',
 };
 
+/** A bank line that holds a whole list, shown the way it will look in the comment. */
+function ListPreview({ text }: { text: string }) {
+  return (
+    <span className="list-preview">
+      {text.split('\n').map((row, i) => (
+        <span
+          key={i}
+          className={isBullet(row) ? 'list-preview-bullet' : i === 0 ? 'list-preview-intro' : 'list-preview-label'}
+        >
+          {isBullet(row) ? stripBullet(row) : row}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 interface Props {
   subjectId: string;
   lists: CommentList[];
@@ -93,7 +109,8 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
           <p className="muted small">
             Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> for the student's name, and{' '}
             <code>{'{their}'}</code>, <code>{'{them}'}</code> or <code>{'{themselves}'}</code> for pronouns. Start a
-            line with <code>• </code> or <code>- </code> for a bullet. Each section's type sets how its lines are added.
+            line with <code>• </code> or <code>- </code> for a bullet. One line can hold a whole list: put each part on
+            its own row. Each section's type sets how its lines are added.
           </p>
           <form className="add-row add-section" onSubmit={submitSection}>
             <input
@@ -197,7 +214,7 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
                     <li key={item.id} className="bank-item-edit">
                       <textarea
                         value={item.text}
-                        rows={2}
+                        rows={Math.max(2, item.text.split('\n').length + 1)}
                         onChange={(e) => update((d) => updateItem(d, list.id, item.id, e.target.value))}
                         aria-label="Comment line"
                       />
@@ -229,7 +246,9 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
                       <span className="bank-item-icon" aria-hidden="true">
                         {used ? '✓' : '+'}
                       </span>
-                      <span>{bullet ? stripBullet(line) : line}</span>
+                      <span>
+                        {line.includes('\n') ? <ListPreview text={line} /> : bullet ? stripBullet(line) : line}
+                      </span>
                     </button>
                   </li>
                 );

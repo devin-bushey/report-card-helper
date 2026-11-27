@@ -20,10 +20,27 @@ interface StarterSubject {
 
 const sentences = (title: string, lines: string[]): StarterSection => ({ title, kind: 'sentences', intro: [], lines });
 const paragraph = (title: string, lines: string[]): StarterSection => ({ title, kind: 'paragraph', intro: [], lines });
-const list = (title: string, intro: string[], lines: string[]): StarterSection => ({ title, kind: 'list', intro, lines });
+const list = (title: string, intro: string[], lines: string[]): StarterSection => ({
+  title,
+  kind: 'list',
+  intro,
+  lines,
+});
 
 const ABLE = '{name} is able to:';
 const WORKING = '{name} is working on:';
+
+/**
+ * One bank line that adds a whole list: an intro line, then short labels like "Writing:" each
+ * followed by bullets. Pass bullets alone for a list with no labels.
+ */
+const ready = (intro: string, groups: Record<string, string[]> | string[]) =>
+  [
+    intro,
+    ...(Array.isArray(groups)
+      ? groups.map((b) => `• ${b}`)
+      : Object.entries(groups).flatMap(([label, bullets]) => [label, ...bullets.map((b) => `• ${b}`)])),
+  ].join('\n');
 
 // Starter lines for a Grade 2/3 French Immersion class, in the teacher's own report card style.
 // Comments are written in English. Content follows the Grade 2 and 3 BC curriculum.
@@ -109,53 +126,118 @@ const STARTER: Record<string, StarterSubject> = {
       paragraph('This term', [
         'This term, students strengthened their French language skills by engaging in a variety of reading, writing, comprehension and oral activities.',
       ]),
-      list('Is able to: Writing', [ABLE, 'Writing:'], [
-        'Draw a picture that accurately depicts the writing',
-        'Apply finger spaces between words',
-        'Write simple sentences using provided sentence stems',
-        'Spell some words with familiar sounds correctly',
-        'Mostly apply capital and lower case letters correctly',
-        'Consistently and independently use correct word order in sentences',
-        'Use provided resources to create a piece of writing',
-        'Take risks and add details using known vocabulary',
-        'Try out different sentence structures',
-        'Write legibly',
+      paragraph('Ready-made lists', [
+        ready(ABLE, {
+          'Writing:': [
+            'Apply finger spaces between words',
+            'Write simple sentences using provided sentence stems',
+            'Write legibly',
+          ],
+          'Reading:': [
+            'Accurately identify individual letter sounds',
+            'Confidently blend phonemes to form a word (ex. m-on = mon)',
+            'Consistently decode simple words (ex. la, pal, papu)',
+          ],
+        }),
+        ready(ABLE, {
+          'Writing:': ['Take risks and add details using known vocabulary', 'Try out different sentence structures'],
+          'Reading:': [
+            'Read simple texts with growing fluency and expression',
+            'Use reading strategies to decode unfamiliar words (tapping, chunking, stretching/sounding out)',
+          ],
+          'Oral:': ['Have a simple, structured conversation with a peer'],
+        }),
+        ready(WORKING, {
+          'Writing:': [
+            'Consistently and accurately placing punctuation in sentences',
+            'Adding more detail to written work',
+          ],
+          'Reading:': ['Improving fluency and expression when reading', 'Telling the letters b and d apart'],
+        }),
+        ready(WORKING, {
+          'Writing:': [
+            'Consistently writing all letters in the correct direction',
+            'Improving neatness (such as consistent letter size)',
+          ],
+          'Reading:': ['Moving away from guessing words based on the first sound'],
+          'Oral:': ['Increasing French spoken throughout the day'],
+        }),
       ]),
-      list('Is able to: Reading', [ABLE, 'Reading:'], [
-        'Confidently identify most heart words',
-        'Accurately identify individual letter sounds',
-        'Accurately identify complex sounds such as ou, au, eau, qu and ch',
-        'Quickly identify the first sound of a word when it is given orally',
-        'Confidently blend phonemes to form a word (ex. m-on = mon)',
-        'Segment words into individual phonemes (ex. chapeau = ch-a-p-eau)',
-        'Use reading strategies to decode unfamiliar words (tapping, chunking, stretching/sounding out)',
-        'Consistently decode simple words (ex. la, pal, papu)',
-        'Read simple texts with growing fluency and expression',
-      ]),
-      list('Is able to: Comprehension', [ABLE, 'Comprehension:'], [
-        'Order events (first, then, next)',
-        "Orally answer questions about a text such as 'qui', 'combien', 'qu'est-ce que c'est' and 'où'",
-        'Retell the events of a story',
-      ]),
-      list('Is able to: Oral', [ABLE, 'Oral:'], [
-        'Use some French to communicate with the teacher and peers',
-        "Use 'est-ce que' to form questions",
-        'Understand simple instructions and requests without the need for translation',
-        'Have a simple, structured conversation with a peer',
-      ]),
-      list('Working on: Writing', [WORKING, 'Writing:'], [
-        'Consistently and accurately placing punctuation in sentences',
-        'Consistently writing all letters in the correct direction',
-        'Improving neatness (such as consistent letter size)',
-        'Adding more detail to written work',
-      ]),
-      list('Working on: Reading', [WORKING, 'Reading:'], [
-        'Improving fluency and expression when reading',
-        'Telling the letters b and d apart',
-        'Decoding longer and more complex words',
-        'Moving away from guessing words based on the first sound',
-      ]),
-      list('Working on: Comprehension', [WORKING, 'Comprehension:'], ['Retelling the events of stories in more detail']),
+      list(
+        'Is able to: Writing',
+        [ABLE, 'Writing:'],
+        [
+          'Draw a picture that accurately depicts the writing',
+          'Apply finger spaces between words',
+          'Write simple sentences using provided sentence stems',
+          'Spell some words with familiar sounds correctly',
+          'Mostly apply capital and lower case letters correctly',
+          'Consistently and independently use correct word order in sentences',
+          'Use provided resources to create a piece of writing',
+          'Take risks and add details using known vocabulary',
+          'Try out different sentence structures',
+          'Write legibly',
+        ],
+      ),
+      list(
+        'Is able to: Reading',
+        [ABLE, 'Reading:'],
+        [
+          'Confidently identify most heart words',
+          'Accurately identify individual letter sounds',
+          'Accurately identify complex sounds such as ou, au, eau, qu and ch',
+          'Quickly identify the first sound of a word when it is given orally',
+          'Confidently blend phonemes to form a word (ex. m-on = mon)',
+          'Segment words into individual phonemes (ex. chapeau = ch-a-p-eau)',
+          'Use reading strategies to decode unfamiliar words (tapping, chunking, stretching/sounding out)',
+          'Consistently decode simple words (ex. la, pal, papu)',
+          'Read simple texts with growing fluency and expression',
+        ],
+      ),
+      list(
+        'Is able to: Comprehension',
+        [ABLE, 'Comprehension:'],
+        [
+          'Order events (first, then, next)',
+          "Orally answer questions about a text such as 'qui', 'combien', 'qu'est-ce que c'est' and 'où'",
+          'Retell the events of a story',
+        ],
+      ),
+      list(
+        'Is able to: Oral',
+        [ABLE, 'Oral:'],
+        [
+          'Use some French to communicate with the teacher and peers',
+          "Use 'est-ce que' to form questions",
+          'Understand simple instructions and requests without the need for translation',
+          'Have a simple, structured conversation with a peer',
+        ],
+      ),
+      list(
+        'Working on: Writing',
+        [WORKING, 'Writing:'],
+        [
+          'Consistently and accurately placing punctuation in sentences',
+          'Consistently writing all letters in the correct direction',
+          'Improving neatness (such as consistent letter size)',
+          'Adding more detail to written work',
+        ],
+      ),
+      list(
+        'Working on: Reading',
+        [WORKING, 'Reading:'],
+        [
+          'Improving fluency and expression when reading',
+          'Telling the letters b and d apart',
+          'Decoding longer and more complex words',
+          'Moving away from guessing words based on the first sound',
+        ],
+      ),
+      list(
+        'Working on: Comprehension',
+        [WORKING, 'Comprehension:'],
+        ['Retelling the events of stories in more detail'],
+      ),
       list('Working on: Oral', [WORKING, 'Oral:'], ['Increasing French spoken throughout the day']),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to develop {their} vocabulary to support {their} writing, reading, comprehension and oral French abilities.',
@@ -170,21 +252,42 @@ const STARTER: Record<string, StarterSubject> = {
     phrase: 'English Language Arts',
     sections: [
       paragraph('This term', ['This term, students built their reading and writing skills in English.']),
-      list('Is able to', [ABLE], [
-        'Read grade-level texts with fluency and expression',
-        'Use strategies such as predicting and visualizing to understand stories',
-        'Retell the main events of a story in order',
-        'Make connections between stories and personal experiences',
-        'Write sentences with capital letters and periods',
-        'Spell common words correctly',
-        'Share ideas clearly during class discussions',
+      paragraph('Ready-made lists', [
+        ready(ABLE, {
+          'Reading:': [
+            'Read grade-level texts with fluency and expression',
+            'Retell the main events of a story in order',
+          ],
+          'Writing:': ['Write sentences with capital letters and periods', 'Spell common words correctly'],
+        }),
+        ready(WORKING, {
+          'Reading:': ['Reading with expression'],
+          'Writing:': ['Applying English spelling patterns', 'Adding detail to written work'],
+        }),
       ]),
-      list('Working on', [WORKING], [
-        'Applying English spelling patterns',
-        'Adding detail to written work',
-        'Reading with expression',
-        'Using punctuation consistently',
-      ]),
+      list(
+        'Is able to',
+        [ABLE],
+        [
+          'Read grade-level texts with fluency and expression',
+          'Use strategies such as predicting and visualizing to understand stories',
+          'Retell the main events of a story in order',
+          'Make connections between stories and personal experiences',
+          'Write sentences with capital letters and periods',
+          'Spell common words correctly',
+          'Share ideas clearly during class discussions',
+        ],
+      ),
+      list(
+        'Working on',
+        [WORKING],
+        [
+          'Applying English spelling patterns',
+          'Adding detail to written work',
+          'Reading with expression',
+          'Using punctuation consistently',
+        ],
+      ),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to build reading fluency and add detail to written work.',
         "Reading aloud together at home, in English or French, will support {name}'s learning.",
@@ -198,29 +301,55 @@ const STARTER: Record<string, StarterSubject> = {
         'This term, students used games and worksheets to build their math skills both independently and collaboratively.',
         'They worked on place value, addition and subtraction, and learning how to read, create and interpret graphs.',
       ]),
-      list('Can', ['{name} can:'], [
-        'Read, write and order numbers to 100',
-        'Read, write and order numbers to 1000',
-        'Write numbers in the correct direction and order',
-        'Estimate reasonably',
-        'Demonstrate a strong understanding of combinations that make 10',
-        'Accurately complete addition and subtraction problems with numbers up to 20',
-        'Add and subtract numbers within 100 using different strategies',
-        'Add and subtract numbers within 1000',
-        'Show numbers in different ways using place value (hundreds, tens and ones)',
-        'Use manipulatives to support addition and subtraction (number lines, counting chips, ten frames, base ten blocks)',
-        'Understand multiplication as equal groups',
-        'Describe, extend and create patterns',
-        'Count coins and make amounts of money',
-        'Create bar graphs based on provided information',
-        'Gather information from a bar graph to answer questions',
+      paragraph('Ready-made lists', [
+        ready('{name} can:', [
+          'Read, write and order numbers to 100',
+          'Accurately complete addition and subtraction problems with numbers up to 20',
+          'Use manipulatives to support addition and subtraction (number lines, counting chips, ten frames, base ten blocks)',
+          'Create bar graphs based on provided information',
+        ]),
+        ready('{name} can:', [
+          'Read, write and order numbers to 1000',
+          'Add and subtract numbers within 100 using different strategies',
+          'Show numbers in different ways using place value (hundreds, tens and ones)',
+          'Gather information from a bar graph to answer questions',
+        ]),
+        ready(WORKING, [
+          'Building fluency with addition and subtraction facts',
+          'Regrouping when adding and subtracting',
+        ]),
       ]),
-      list('Working on', [WORKING], [
-        'Representing and communicating mathematical thinking in multiple ways',
-        'Building fluency with addition and subtraction facts',
-        'Regrouping when adding and subtracting',
-        'Explaining how an answer was found',
-      ]),
+      list(
+        'Can',
+        ['{name} can:'],
+        [
+          'Read, write and order numbers to 100',
+          'Read, write and order numbers to 1000',
+          'Write numbers in the correct direction and order',
+          'Estimate reasonably',
+          'Demonstrate a strong understanding of combinations that make 10',
+          'Accurately complete addition and subtraction problems with numbers up to 20',
+          'Add and subtract numbers within 100 using different strategies',
+          'Add and subtract numbers within 1000',
+          'Show numbers in different ways using place value (hundreds, tens and ones)',
+          'Use manipulatives to support addition and subtraction (number lines, counting chips, ten frames, base ten blocks)',
+          'Understand multiplication as equal groups',
+          'Describe, extend and create patterns',
+          'Count coins and make amounts of money',
+          'Create bar graphs based on provided information',
+          'Gather information from a bar graph to answer questions',
+        ],
+      ),
+      list(
+        'Working on',
+        [WORKING],
+        [
+          'Representing and communicating mathematical thinking in multiple ways',
+          'Building fluency with addition and subtraction facts',
+          'Regrouping when adding and subtracting',
+          'Explaining how an answer was found',
+        ],
+      ),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to build {their} computational fluency and strengthen {their} foundational math facts.',
         '{name} will continue to strengthen {their} mental math skills and build confidence working with larger numbers.',
@@ -237,22 +366,38 @@ const STARTER: Record<string, StarterSubject> = {
         'This term, students explored life cycles and how living things adapt to their environment.',
         'This term, students investigated how materials can change, including changes of state.',
       ]),
-      list('Is able to', [ABLE], [
-        'Make simple predictions during science experiments',
-        'Communicate observations made during science experiments',
-        'Compare observations and predictions with peers',
-        'Understand the relationship between weather and the seasons (precipitation, cloud cover, temperature)',
-        'Understand how behavioural adaptations help animals survive in the wild (hibernation, camouflage)',
-        'Describe the life cycle of a plant or animal',
-        'Explain how materials can change (melting, freezing, mixing)',
-        'Use tools safely to observe and measure',
-        'Sort and classify living things',
+      paragraph('Ready-made lists', [
+        ready(ABLE, [
+          'Make simple predictions during science experiments',
+          'Communicate observations made during science experiments',
+          'Understand the relationship between weather and the seasons (precipitation, cloud cover, temperature)',
+        ]),
+        ready(WORKING, ['Explaining the reasons behind predictions', 'Recording observations with more detail']),
       ]),
-      list('Working on', [WORKING], [
-        'Explaining the reasons behind predictions',
-        'Recording observations with more detail',
-        'Using science vocabulary to share ideas',
-      ]),
+      list(
+        'Is able to',
+        [ABLE],
+        [
+          'Make simple predictions during science experiments',
+          'Communicate observations made during science experiments',
+          'Compare observations and predictions with peers',
+          'Understand the relationship between weather and the seasons (precipitation, cloud cover, temperature)',
+          'Understand how behavioural adaptations help animals survive in the wild (hibernation, camouflage)',
+          'Describe the life cycle of a plant or animal',
+          'Explain how materials can change (melting, freezing, mixing)',
+          'Use tools safely to observe and measure',
+          'Sort and classify living things',
+        ],
+      ),
+      list(
+        'Working on',
+        [WORKING],
+        [
+          'Explaining the reasons behind predictions',
+          'Recording observations with more detail',
+          'Using science vocabulary to share ideas',
+        ],
+      ),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to maintain {their} natural curiosity for exploring the world and the way it works.',
         '{name} will move towards conducting science experiments in small groups and making more complex predictions, observations and connections.',
@@ -267,19 +412,35 @@ const STARTER: Record<string, StarterSubject> = {
         'This term, students learned about our local community and the roles people play in it.',
         'This term, students learned about local First Peoples and their connection to the land.',
       ]),
-      list('Is able to', [ABLE], [
-        'Be curious and ask questions to better understand various cultures, backgrounds and traditions',
-        'Engage in new experiences to broaden cultural awareness',
-        'Demonstrate respect and appreciation for diverse cultures and backgrounds',
-        'Describe how people in a community help one another',
-        'Explain the difference between needs and wants',
-        'Read and create simple maps',
+      paragraph('Ready-made lists', [
+        ready(ABLE, [
+          'Be curious and ask questions to better understand various cultures, backgrounds and traditions',
+          'Demonstrate respect and appreciation for diverse cultures and backgrounds',
+          'Describe how people in a community help one another',
+        ]),
+        ready(WORKING, ['Asking thoughtful questions', 'Considering the perspectives of others']),
       ]),
-      list('Working on', [WORKING], [
-        'Asking thoughtful questions',
-        'Making connections between past and present',
-        'Considering the perspectives of others',
-      ]),
+      list(
+        'Is able to',
+        [ABLE],
+        [
+          'Be curious and ask questions to better understand various cultures, backgrounds and traditions',
+          'Engage in new experiences to broaden cultural awareness',
+          'Demonstrate respect and appreciation for diverse cultures and backgrounds',
+          'Describe how people in a community help one another',
+          'Explain the difference between needs and wants',
+          'Read and create simple maps',
+        ],
+      ),
+      list(
+        'Working on',
+        [WORKING],
+        [
+          'Asking thoughtful questions',
+          'Making connections between past and present',
+          'Considering the perspectives of others',
+        ],
+      ),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to explore diverse backgrounds to better understand the perspectives and lived experiences of others.',
         '{name} will continue to develop {their} ability to ask thoughtful questions and make meaningful connections between past and present.',
@@ -293,19 +454,31 @@ const STARTER: Record<string, StarterSubject> = {
         'This term, students worked with a variety of materials and mediums to practise various techniques and styles when creating visual art.',
         'This term, students explored music, drama and dance through songs, games and movement.',
       ]),
-      list('Is able to', [ABLE], [
-        'Use materials in the way they were intended',
-        'Use different techniques and materials to create art',
-        'Follow directions during directed art projects',
-        'Express creativity during free art projects',
-        "Observe and appreciate classmates' works of art",
-        'Explore music and movement with confidence',
+      paragraph('Ready-made lists', [
+        ready(ABLE, [
+          'Use different techniques and materials to create art',
+          'Follow directions during directed art projects',
+          'Express creativity during free art projects',
+        ]),
+        ready(WORKING, ['Taking time to add detail', 'Precision when cutting and gluing']),
       ]),
-      list('Working on', [WORKING], [
-        'Taking time to add detail',
-        'Precision when cutting and gluing',
-        'Sharing ideas about artwork',
-      ]),
+      list(
+        'Is able to',
+        [ABLE],
+        [
+          'Use materials in the way they were intended',
+          'Use different techniques and materials to create art',
+          'Follow directions during directed art projects',
+          'Express creativity during free art projects',
+          "Observe and appreciate classmates' works of art",
+          'Explore music and movement with confidence',
+        ],
+      ),
+      list(
+        'Working on',
+        [WORKING],
+        ['Taking time to add detail', 'Precision when cutting and gluing', 'Sharing ideas about artwork'],
+      ),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to explore {their} creativity and improve on {their} precision when cutting and gluing.',
         'With continued practice, {name} will be able to create more detailed and complex pieces of art.',
@@ -320,20 +493,36 @@ const STARTER: Record<string, StarterSubject> = {
         'Through mindfulness, calming strategies (such as deep breathing and butterfly tapping), positive self-talk and learning to identify emotions, students practised what being in good health means.',
         'In P.E., students moved through units such as yoga and basketball.',
       ]),
-      list('Is able to', [ABLE], [
-        'Play safely (listen to instructions and cues, handle equipment appropriately, and be safe with body movements)',
-        'Participate fairly and be a good sport',
-        'Share observations about how the body changes and reacts while being active compared to resting',
-        'Improve reflexes and ball-handling skills',
-        'Engage in positive self-talk and positive affirmations',
-        'Use calming strategies such as deep breathing',
-        'Show strong resilience, stay focused and put in steady effort even when tasks feel challenging',
+      paragraph('Ready-made lists', [
+        ready(ABLE, [
+          'Play safely (listen to instructions and cues, handle equipment appropriately, and be safe with body movements)',
+          'Participate fairly and be a good sport',
+          'Use calming strategies such as deep breathing',
+        ]),
+        ready(WORKING, ['Using calming strategies independently', 'Following game rules and taking turns']),
       ]),
-      list('Working on', [WORKING], [
-        'Using calming strategies independently',
-        'Following game rules and taking turns',
-        'Building resilience when tasks feel hard',
-      ]),
+      list(
+        'Is able to',
+        [ABLE],
+        [
+          'Play safely (listen to instructions and cues, handle equipment appropriately, and be safe with body movements)',
+          'Participate fairly and be a good sport',
+          'Share observations about how the body changes and reacts while being active compared to resting',
+          'Improve reflexes and ball-handling skills',
+          'Engage in positive self-talk and positive affirmations',
+          'Use calming strategies such as deep breathing',
+          'Show strong resilience, stay focused and put in steady effort even when tasks feel challenging',
+        ],
+      ),
+      list(
+        'Working on',
+        [WORKING],
+        [
+          'Using calming strategies independently',
+          'Following game rules and taking turns',
+          'Building resilience when tasks feel hard',
+        ],
+      ),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to explore various ways to support {their} mental, emotional and physical well-being.',
         '{name} will continue to work on independently making choices that contribute to {their} overall well-being.',
@@ -343,14 +532,28 @@ const STARTER: Record<string, StarterSubject> = {
   'Career Education': {
     phrase: 'career education',
     sections: [
-      paragraph('This term', ['This term, students talked about their strengths, set goals and learned about jobs in our community.']),
-      list('Is able to', [ABLE], [
-        'Name personal strengths and interests',
-        'Set a simple learning goal',
-        'Work respectfully with others toward a shared goal',
-        'Describe jobs people do at school and in the community',
-        'Take care of classroom jobs responsibly',
+      paragraph('This term', [
+        'This term, students talked about their strengths, set goals and learned about jobs in our community.',
       ]),
+      paragraph('Ready-made lists', [
+        ready(ABLE, [
+          'Name personal strengths and interests',
+          'Set a simple learning goal',
+          'Take care of classroom jobs responsibly',
+        ]),
+        ready(WORKING, ['Checking progress toward goals', 'Keeping materials organized']),
+      ]),
+      list(
+        'Is able to',
+        [ABLE],
+        [
+          'Name personal strengths and interests',
+          'Set a simple learning goal',
+          'Work respectfully with others toward a shared goal',
+          'Describe jobs people do at school and in the community',
+          'Take care of classroom jobs responsibly',
+        ],
+      ),
       list('Working on', [WORKING], ['Checking progress toward goals', 'Keeping materials organized']),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to set goals and reflect on {their} growth.',
@@ -362,13 +565,25 @@ const STARTER: Record<string, StarterSubject> = {
     phrase: 'applied design, skills and technologies',
     sections: [
       paragraph('This term', ['This term, students designed, built and tested projects using a variety of materials.']),
-      list('Is able to', [ABLE], [
-        'Come up with creative ideas',
-        'Choose materials and tools to make a design',
-        'Use tools and materials safely',
-        'Test a design and make changes to improve it',
-        'Share a finished design and explain the thinking behind it',
+      paragraph('Ready-made lists', [
+        ready(ABLE, [
+          'Come up with creative ideas',
+          'Use tools and materials safely',
+          'Test a design and make changes to improve it',
+        ]),
+        ready(WORKING, ["Trying again when a design doesn't work", 'Building on the ideas of others']),
       ]),
+      list(
+        'Is able to',
+        [ABLE],
+        [
+          'Come up with creative ideas',
+          'Choose materials and tools to make a design',
+          'Use tools and materials safely',
+          'Test a design and make changes to improve it',
+          'Share a finished design and explain the thinking behind it',
+        ],
+      ),
       list('Working on', [WORKING], ["Trying again when a design doesn't work", 'Building on the ideas of others']),
       paragraph('Moving forward', [
         'Moving forward, {name} will continue to test and improve {their} designs.',

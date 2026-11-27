@@ -32,7 +32,11 @@ export const rendered = (kind: SectionKind, line: string) => (kind === 'list' ? 
 
 const insertAt = (text: string, at: number, piece: string) => text.slice(0, at) + piece + text.slice(at);
 
-const tidy = (text: string) => text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+const tidy = (text: string) =>
+  text
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
 /**
  * Finds each section's lines in the comment, section by section, so a later section never claims
@@ -90,6 +94,8 @@ export function addFromSection(comment: string, sections: FilledSection[], index
   // Older sections with hand-made bullets and labels keep the simple rules.
   if (s.kind === 'sentences' && (isBullet(line) || line.trim().endsWith(':'))) return appendLine(comment, line);
 
+  // A line holding a whole list (several rows) is always its own paragraph.
+  const multi = piece.includes('\n');
   const block = (skip: number) => (s.kind === 'list' ? [...s.intro.slice(skip), piece].join('\n') : piece);
   if (!comment.trim()) return block(0);
   const found = locate(comment, sections);
@@ -98,7 +104,8 @@ export function addFromSection(comment: string, sections: FilledSection[], index
   const own = found[index];
   if (own.length) {
     const at = own[own.length - 1].end;
-    return tidy(insertAt(comment, at, (s.kind === 'list' ? '\n' : ' ') + piece));
+    const gap = s.kind === 'list' ? '\n' : multi ? '\n\n' : sentenceGap(comment, at);
+    return tidy(insertAt(comment, at, gap + piece));
   }
 
   // After the nearest section above that has lines.
@@ -107,7 +114,7 @@ export function addFromSection(comment: string, sections: FilledSection[], index
     const at = found[i][found[i].length - 1].end;
     const shared = sharedIntro(sections[i], s);
     // Lists that share an intro line, like "{name} is able to:", stay together.
-    const gap = s.kind === 'sentences' ? sentenceGap(comment, at) : shared > 0 ? '\n' : '\n\n';
+    const gap = multi ? '\n\n' : s.kind === 'sentences' ? sentenceGap(comment, at) : shared > 0 ? '\n' : '\n\n';
     return tidy(insertAt(comment, at, gap + block(shared)));
   }
 
@@ -118,13 +125,13 @@ export function addFromSection(comment: string, sections: FilledSection[], index
     const shared = sharedIntro(s, below);
     let at = found[j][0].start;
     if (below.kind === 'list') at = aboveIntro(comment, at, below.intro.slice(shared));
-    const gap = s.kind === 'sentences' && below.kind === 'sentences' ? ' ' : shared > 0 ? '\n' : '\n\n';
+    const gap = s.kind === 'sentences' && below.kind === 'sentences' && !multi ? ' ' : shared > 0 ? '\n' : '\n\n';
     return tidy(insertAt(comment, at, block(shared) + gap));
   }
 
   // No bank lines found (typed or rewritten by hand): add at the end.
   const end = comment.trimEnd().length;
-  const gap = s.kind === 'sentences' ? sentenceGap(comment, end) : '\n\n';
+  const gap = s.kind === 'sentences' && !multi ? sentenceGap(comment, end) : '\n\n';
   return tidy(comment.slice(0, end) + gap + block(0));
 }
 

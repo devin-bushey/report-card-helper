@@ -211,6 +211,11 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 /* List items sit indented under their label, like in the report. */
 .bank-item-bullet { margin-left: 16px; width: calc(100% - 16px); }
 .bank-item-bullet span:last-child::before { content: '• '; color: var(--muted); }
+.list-preview { display: grid; gap: 1px; }
+.list-preview-intro { font-weight: 600; }
+.list-preview-label { font-weight: 600; margin-top: 2px; }
+.list-preview-bullet { padding-left: 14px; }
+.list-preview-bullet::before { content: '• '; color: var(--muted); margin-left: -10px; }
 .bank-intro { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .section-type { display: grid; gap: 6px; margin: 4px 0 8px; }
 .section-type select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); font: inherit; font-size: 13px; }

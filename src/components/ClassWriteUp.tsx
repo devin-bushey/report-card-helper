@@ -34,7 +34,7 @@ export default function ClassWriteUp({ data }: { data: AppData }) {
           and paste.
         </p>
       ) : (
-        <p className="muted small">Every student and subject, to paste into one Google Doc.</p>
+        <p className="muted small writeup-hint">Every student and subject, to paste into one Google Doc.</p>
       )}
     </div>
   );

@@ -1,5 +1,7 @@
-import { createSeedData, createStarterSubject, DEFAULT_AI_STYLE, starterLinks } from './seed';
-import type { AppData, CommentList, Pronouns, Student } from './types';
+import {
+  createSeedData, createStarterSubject, DEFAULT_AI_STYLE, oldProficiencyLines, starterGraded, starterListsFor,
+} from './seed';
+import type { AppData, ByStudent, CommentList, Level, Pronouns, Status, Student, Subject } from './types';
 
 export const STORAGE_KEY = 'report-card-helper:data';
 const PASSCODE_KEY = 'report-card-helper:passcode';
@@ -61,10 +63,59 @@ export function parseData(json: string): AppData {
   if (typeof data.settings.aiStyle !== 'string') {
     data = { ...data, settings: { ...data.settings, aiStyle: DEFAULT_AI_STYLE } };
   }
-  return addMissingLinks({ ...data, version: CURRENT_VERSION });
+  data = {
+    ...data,
+    subjects: data.subjects.map((s) => (typeof s.graded === 'boolean' ? s : { ...s, graded: starterGraded(s.name) ?? true })),
+    levels: data.levels ?? {},
+    // Version 6 added done flags. Older comments start as Started, never Done.
+    done: data.done ?? {},
+    pastTerms: data.pastTerms ?? [],
+  };
+  if (version < 5) data = upgradeProficiency(data);
+  // Curriculum links were removed from subjects. Drop any saved ones.
+  const subjects = data.subjects.map(({ links: _links, ...s }: AppData['subjects'][number] & { links?: unknown }) => s);
+  return { ...data, subjects, version: CURRENT_VERSION };
 }
 
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 6;
+const LEVEL_IN_TEXT = /\bis (Emerging|Developing|Proficient|Extending) in\b/g;
+
+const sameLines = (a: string[], b: string[]) => a.length === b.length && b.every((line) => a.includes(line));
+
+/**
+ * Version 5 moved the proficiency level out of the comment into its own field. Removes old
+ * Proficiency sections the teacher never edited and picks up levels already written in comments.
+ */
+function upgradeProficiency(d: AppData): AppData {
+  const subjectName = (id: string) => d.subjects.find((s) => s.id === id)?.name ?? '';
+  const lists = d.lists.filter((l) => {
+    const old = l.title === 'Proficiency' ? oldProficiencyLines(subjectName(l.subjectId)) : undefined;
+    return !old || !sameLines(l.items.map((i) => i.text), old);
+  });
+  const graded = new Set(d.subjects.filter((s) => s.graded).map((s) => s.id));
+  const levels: AppData['levels'] = {};
+  for (const [studentId, bySubject] of Object.entries(d.comments)) {
+    for (const [subjectId, text] of Object.entries(bySubject)) {
+      const found = new Set([...text.matchAll(LEVEL_IN_TEXT)].map((m) => m[1].toLowerCase() as Level));
+      if (graded.has(subjectId) && found.size === 1) (levels[studentId] ??= {})[subjectId] = [...found][0];
+    }
+  }
+  return { ...d, lists, levels };
+}
+
+function dropStudent<T>(m: ByStudent<T>, id: string): ByStudent<T> {
+  const { [id]: _removed, ...rest } = m;
+  return rest;
+}
+
+function dropSubject<T>(m: ByStudent<T>, id: string): ByStudent<T> {
+  return Object.fromEntries(
+    Object.entries(m).map(([studentId, bySubject]) => {
+      const { [id]: _removed, ...rest } = bySubject;
+      return [studentId, rest];
+    }),
+  );
+}
 
 /**
  * New starter subjects added in each version. Each step runs once, so a subject the teacher
@@ -91,23 +142,27 @@ function addStarterSubjects(d: AppData, step: (typeof UPGRADES)[number]): AppDat
   return { ...d, subjects, lists };
 }
 
-/** Data saved before curriculum links existed gets them filled in for the starter subjects. */
-function addMissingLinks(d: AppData): AppData {
-  return {
-    ...d,
-    subjects: d.subjects.map((s) => {
-      if (s.links) return s;
-      const links = starterLinks(s.name);
-      return links ? { ...s, links } : s;
-    }),
-  };
-}
-
 // ---------- Students ----------
 
 export function addStudent(d: AppData, name: string): AppData {
   const student: Student = { id: newId(), name: name.trim(), pronouns: 'they' };
   return { ...d, students: [...d.students, student] };
+}
+
+/** Names from a pasted list that aren't already in the class (ignoring case), without repeats. */
+export function namesToAdd(students: Student[], names: string[]): string[] {
+  const taken = new Set(students.map((s) => s.name.trim().toLowerCase()));
+  return names.filter((name) => {
+    const key = name.trim().toLowerCase();
+    if (!key || taken.has(key)) return false;
+    taken.add(key);
+    return true;
+  });
+}
+
+export function addStudents(d: AppData, names: string[]): AppData {
+  const added: Student[] = namesToAdd(d.students, names).map((name) => ({ id: newId(), name: name.trim(), pronouns: 'they' }));
+  return { ...d, students: [...d.students, ...added] };
 }
 
 export function updateStudent(
@@ -119,14 +174,20 @@ export function updateStudent(
 }
 
 export function removeStudent(d: AppData, id: string): AppData {
-  const { [id]: _removed, ...comments } = d.comments;
-  return { ...d, students: d.students.filter((s) => s.id !== id), comments };
+  return {
+    ...d,
+    students: d.students.filter((s) => s.id !== id),
+    comments: dropStudent(d.comments, id),
+    levels: dropStudent(d.levels, id),
+    done: dropStudent(d.done, id),
+    pastTerms: d.pastTerms.map((t) => ({ ...t, comments: dropStudent(t.comments, id), levels: dropStudent(t.levels, id) })),
+  };
 }
 
 // ---------- Subjects ----------
 
 export function addSubject(d: AppData, name: string): AppData {
-  return { ...d, subjects: [...d.subjects, { id: newId(), name: name.trim() }] };
+  return { ...d, subjects: [...d.subjects, { id: newId(), name: name.trim(), graded: true }] };
 }
 
 export function renameSubject(d: AppData, id: string, name: string): AppData {
@@ -134,17 +195,19 @@ export function renameSubject(d: AppData, id: string, name: string): AppData {
 }
 
 export function removeSubject(d: AppData, id: string): AppData {
-  const comments: AppData['comments'] = {};
-  for (const [studentId, bySubject] of Object.entries(d.comments)) {
-    const { [id]: _removed, ...rest } = bySubject;
-    comments[studentId] = rest;
-  }
   return {
     ...d,
     subjects: d.subjects.filter((s) => s.id !== id),
     lists: d.lists.filter((l) => l.subjectId !== id),
-    comments,
+    comments: dropSubject(d.comments, id),
+    levels: dropSubject(d.levels, id),
+    done: dropSubject(d.done, id),
+    pastTerms: d.pastTerms.map((t) => ({ ...t, comments: dropSubject(t.comments, id), levels: dropSubject(t.levels, id) })),
   };
+}
+
+export function setSubjectGraded(d: AppData, id: string, graded: boolean): AppData {
+  return { ...d, subjects: d.subjects.map((s) => (s.id === id ? { ...s, graded } : s)) };
 }
 
 export function moveSubject(d: AppData, id: string, direction: -1 | 1): AppData {
@@ -163,15 +226,55 @@ export function getComment(d: AppData, studentId: string, subjectId: string): st
 }
 
 export function setComment(d: AppData, studentId: string, subjectId: string, text: string): AppData {
-  return {
-    ...d,
-    comments: { ...d.comments, [studentId]: { ...d.comments[studentId], [subjectId]: text } },
-  };
+  if (getComment(d, studentId, subjectId) === text) return d;
+  const next = { ...d, comments: { ...d.comments, [studentId]: { ...d.comments[studentId], [subjectId]: text } } };
+  // A changed comment needs copying again, so it is no longer done.
+  return setDone(next, studentId, subjectId, false);
 }
 
-/** Starts a new term: clears every comment but keeps students, subjects and lists. */
-export function clearComments(d: AppData): AppData {
-  return { ...d, comments: {} };
+export function isMarkedDone(d: AppData, studentId: string, subjectId: string): boolean {
+  return d.done[studentId]?.[subjectId] === true;
+}
+
+export function setDone(d: AppData, studentId: string, subjectId: string, done: boolean): AppData {
+  if (isMarkedDone(d, studentId, subjectId) === done) return d;
+  const { [subjectId]: _old, ...rest } = d.done[studentId] ?? {};
+  return { ...d, done: { ...d.done, [studentId]: done ? { ...rest, [subjectId]: true } : rest } };
+}
+
+/** Done when the teacher marks it done (or copies it). Anything written counts as started. */
+export function getStatus(d: AppData, studentId: string, subject: Subject): Status {
+  if (isMarkedDone(d, studentId, subject.id)) return 'done';
+  return getComment(d, studentId, subject.id).trim() || getLevel(d, studentId, subject.id) ? 'started' : 'empty';
+}
+
+export const MAX_PAST_TERMS = 3;
+
+/**
+ * Starts a new term: saves this term's comments and levels under a name, then clears them.
+ * Students, subjects and lists stay. Keeps the newest few terms.
+ */
+export function startNewTerm(d: AppData, name: string): AppData {
+  const hasWork =
+    Object.values(d.comments).some((bySubject) => Object.values(bySubject).some((t) => t.trim())) ||
+    Object.values(d.levels).some((bySubject) => Object.keys(bySubject).length > 0);
+  const term = { id: newId(), name: name.trim() || 'Last term', comments: d.comments, levels: d.levels };
+  const pastTerms = hasWork ? [term, ...d.pastTerms].slice(0, MAX_PAST_TERMS) : d.pastTerms;
+  return { ...d, comments: {}, levels: {}, done: {}, pastTerms };
+}
+
+export function removePastTerm(d: AppData, id: string): AppData {
+  return { ...d, pastTerms: d.pastTerms.filter((t) => t.id !== id) };
+}
+
+export function getLevel(d: AppData, studentId: string, subjectId: string): Level | undefined {
+  return d.levels[studentId]?.[subjectId];
+}
+
+export function setLevel(d: AppData, studentId: string, subjectId: string, level: Level | undefined): AppData {
+  if (getLevel(d, studentId, subjectId) === level) return d;
+  const { [subjectId]: _old, ...rest } = d.levels[studentId] ?? {};
+  return { ...d, levels: { ...d.levels, [studentId]: level ? { ...rest, [subjectId]: level } : rest } };
 }
 
 // ---------- Comment lists ----------
@@ -199,6 +302,17 @@ export function moveList(d: AppData, listId: string, direction: -1 | 1): AppData
 
 export function renameList(d: AppData, listId: string, title: string): AppData {
   return mapList(d, listId, (l) => ({ ...l, title }));
+}
+
+/**
+ * Swaps the sections of every starter subject (matched by name) for the current starter lines.
+ * Subjects the teacher added, and all comments, stay as they are.
+ */
+export function resetStarterLists(d: AppData): AppData {
+  const fresh = new Map(d.subjects.map((s) => [s.id, starterListsFor(s)]));
+  const kept = d.lists.filter((l) => !fresh.get(l.subjectId));
+  const added = d.subjects.flatMap((s) => fresh.get(s.id) ?? []);
+  return { ...d, lists: [...kept, ...added] };
 }
 
 export function removeList(d: AppData, listId: string): AppData {

@@ -1,15 +1,46 @@
+import type { Pronouns } from './types';
+
 const NAME_TOKEN = /\{name\}/gi;
 
 /** Placeholder sent to the AI in place of the student's name. */
 export const STUDENT_PLACEHOLDER = '[Student]';
 
-export function fillName(text: string, name: string): string {
-  return text.replace(NAME_TOKEN, name.trim() || 'Student');
+const PRONOUN_WORDS: Record<Pronouns, Record<'their' | 'them' | 'themselves', string>> = {
+  she: { their: 'her', them: 'her', themselves: 'herself' },
+  he: { their: 'his', them: 'him', themselves: 'himself' },
+  they: { their: 'their', them: 'them', themselves: 'themselves' },
+};
+
+/** Fills {name}, {their}, {them} and {themselves} for one student. A capital in the token keeps a capital. */
+export function fillLine(text: string, name: string, pronouns: Pronouns = 'they'): string {
+  return text
+    .replace(NAME_TOKEN, name.trim() || 'Student')
+    .replace(/\{(their|them|themselves)\}/gi, (token, word: string) => {
+      const filled = PRONOUN_WORDS[pronouns][word.toLowerCase() as 'their'];
+      return token[1] === token[1].toUpperCase() ? filled[0].toUpperCase() + filled.slice(1) : filled;
+    });
 }
 
-/** Adds a sentence to the end of a comment with sensible spacing. */
+/** What starts a list item. "- " typed by hand works too. */
+export const BULLET = '• ';
+const BULLET_START = /^\s*[-•]\s+/;
+
+export const isBullet = (line: string) => BULLET_START.test(line);
+export const stripBullet = (line: string) => line.replace(BULLET_START, '');
+
+/** A short label line such as "Writing:". Longer lines ending in ":" ("Ava is able to:") are not labels. */
+export const isLabel = (line: string) => /:\s*$/.test(line) && line.trim().split(/\s+/).length <= 3;
+
+/**
+ * Adds a line to the end of a comment. Sentences join with a space. A heading (ends in ":") starts a
+ * new paragraph, bullets ("- ") go on their own line, and text after a list starts a new paragraph.
+ */
 export function appendLine(comment: string, line: string): string {
   if (!comment.trim()) return line;
+  const body = comment.replace(/\s+$/, '');
+  const last = body.slice(body.lastIndexOf('\n') + 1).trim();
+  if (last.endsWith(':') || isBullet(line)) return `${body}\n${line}`;
+  if (line.trim().endsWith(':') || isBullet(last)) return `${body}\n\n${line}`;
   return /\s$/.test(comment) ? comment + line : `${comment} ${line}`;
 }
 
@@ -38,9 +69,56 @@ export function restoreName(text: string, name: string): string {
 export function removeLine(comment: string, line: string): string {
   const i = comment.indexOf(line);
   if (i < 0 || !line) return comment;
-  return (comment.slice(0, i) + comment.slice(i + line.length))
+  let start = i;
+  let end = i + line.length;
+  // A line on its own row (a bullet or heading) takes its line break with it.
+  const ownRow = (start === 0 || comment[start - 1] === '\n') && (end === comment.length || comment[end] === '\n');
+  if (ownRow) {
+    if (end < comment.length) end += 1;
+    else if (start > 0) start -= 1;
+  }
+  return (comment.slice(0, start) + comment.slice(end))
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** Splits a pasted class list into names: one per line, blank lines dropped. */
+export function parseNames(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\t+/g, ' ').trim())
+    .filter(Boolean);
+}
+
+/**
+ * Enter on a list item starts the next item. Enter on an empty item ends the list.
+ * Returns null when the cursor is not on a list item, so Enter works as usual.
+ */
+export function continueList(text: string, caret: number): { text: string; caret: number } | null {
+  const lineStart = text.lastIndexOf('\n', caret - 1) + 1;
+  const line = text.slice(lineStart, caret);
+  const marker = BULLET_START.exec(line)?.[0];
+  if (!marker) return null;
+  if (!line.slice(marker.length).trim()) {
+    return { text: text.slice(0, lineStart) + text.slice(caret), caret: lineStart };
+  }
+  return { text: `${text.slice(0, caret)}\n${marker}${text.slice(caret)}`, caret: caret + 1 + marker.length };
+}
+
+/** Turns the selected lines into list items, or back into plain lines if they already all are. */
+export function toggleList(text: string, start: number, end: number): { text: string; start: number; end: number } {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  const stop = end > start && text[end - 1] === '\n' ? end - 1 : end;
+  const lineEnd = text.indexOf('\n', stop) === -1 ? text.length : text.indexOf('\n', stop);
+  const lines = text.slice(lineStart, lineEnd).split('\n');
+  const filled = lines.filter((l) => l.trim());
+  const allItems = filled.length > 0 && filled.every(isBullet);
+  const block =
+    filled.length === 0
+      ? BULLET
+      : lines.map((l) => (!l.trim() ? l : allItems ? stripBullet(l) : isBullet(l) ? l : BULLET + l.trimStart())).join('\n');
+  return { text: text.slice(0, lineStart) + block + text.slice(lineEnd), start: lineStart, end: lineStart + block.length };
 }

@@ -1,12 +1,22 @@
 import { useState } from 'react';
 import {
-  addStudent, addSubject, clearComments, moveSubject,
-  removeStudent, removeSubject, renameSubject, setAiStyle, setCharLimit, updateStudent,
+  MAX_PAST_TERMS, addSubject, moveSubject, removePastTerm, removeStudent, removeSubject,
+  renameSubject, resetStarterLists, setAiStyle, setCharLimit, setSubjectGraded, startNewTerm, updateStudent,
 } from '../store';
 import { MAX_STYLE_CHARS } from '../ai';
 import { DEFAULT_AI_STYLE } from '../seed';
 import type { AppData, Pronouns } from '../types';
+import AddStudents from './AddStudents';
+import ClassWriteUp from './ClassWriteUp';
 import ConfirmButton from './ConfirmButton';
+
+/** A likely name for the term being finished, from the month. The teacher can change it. */
+function suggestTermName(date: Date): string {
+  const month = date.getMonth();
+  if (month >= 8 || month === 0) return 'Term 1';
+  if (month <= 3) return 'Term 2';
+  return 'Year end';
+}
 
 interface Props {
   data: AppData;
@@ -16,8 +26,8 @@ interface Props {
 }
 
 export default function Settings({ data, update, passcode, onPasscodeChange }: Props) {
-  const [newStudent, setNewStudent] = useState('');
   const [newSubject, setNewSubject] = useState('');
+  const [termName, setTermName] = useState(() => suggestTermName(new Date()));
 
   return (
     <div className="settings">
@@ -50,26 +60,21 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
             </li>
           ))}
         </ul>
-        <form
-          className="add-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!newStudent.trim()) return;
-            update((d) => addStudent(d, newStudent));
-            setNewStudent('');
-          }}
-        >
-          <input value={newStudent} onChange={(e) => setNewStudent(e.target.value)} placeholder="Student name" aria-label="New student name" />
-          <button type="submit" className="btn">Add student</button>
-        </form>
+        <AddStudents students={data.students} update={update} />
+        <p className="muted small">Paste a list with one name per line to add the whole class.</p>
       </section>
 
       <section className="panel">
         <h2 className="panel-title">Subjects</h2>
+        <p className="muted small">Tick Proficiency for subjects that get a Proficiency Scale level.</p>
         <ul className="settings-rows">
           {data.subjects.map((s, i) => (
             <li key={s.id} className="settings-row">
               <input value={s.name} onChange={(e) => update((d) => renameSubject(d, s.id, e.target.value))} aria-label="Subject name" />
+              <label className="check-label">
+                <input type="checkbox" checked={s.graded} onChange={(e) => update((d) => setSubjectGraded(d, s.id, e.target.checked))} />
+                Proficiency
+              </label>
               <button type="button" className="btn btn-quiet" disabled={i === 0} onClick={() => update((d) => moveSubject(d, s.id, -1))} aria-label={`Move ${s.name} up`}>
                 ↑
               </button>
@@ -103,6 +108,17 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
           <input value={newSubject} onChange={(e) => setNewSubject(e.target.value)} placeholder="Subject name, e.g. Career Education" aria-label="New subject name" />
           <button type="submit" className="btn">Add subject</button>
         </form>
+        <h3 className="sub-title">Starter comment lines</h3>
+        <p className="muted small">
+          Replaces the sections of the built-in subjects with the latest starter lines. Your own subjects and all comments
+          stay. Edits to built-in sections are lost.
+        </p>
+        <ConfirmButton
+          label="Load latest starter lines"
+          confirmLabel="Click again to replace sections"
+          className="btn"
+          onConfirm={() => update(resetStarterLists)}
+        />
       </section>
 
       <section className="panel">
@@ -121,6 +137,7 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
           />
         </label>
         <p className="muted small">Match this to the limit in MyEducation BC.</p>
+        <ClassWriteUp data={data} />
       </section>
 
       <section className="panel">
@@ -160,8 +177,37 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
 
       <section className="panel">
         <h2 className="panel-title">Start a new term</h2>
-        <p className="small">Clears every comment. Students, subjects and comment lists stay.</p>
-        <ConfirmButton label="Clear all comments" confirmLabel="Click again to clear all comments" className="btn" onConfirm={() => update(clearComments)} />
+        <p className="small">
+          Saves this term's comments and levels, then clears them. Students, subjects and comment lists stay. While writing,
+          open a student's earlier comment below the editor. Keeps the last {MAX_PAST_TERMS} terms.
+        </p>
+        <div className="add-row">
+          <input value={termName} onChange={(e) => setTermName(e.target.value)} aria-label="Name for the term you are finishing" />
+          <ConfirmButton
+            label="Start new term"
+            confirmLabel="Click again to start"
+            className="btn"
+            onConfirm={() => update((d) => startNewTerm(d, termName))}
+          />
+        </div>
+        {data.pastTerms.length > 0 && (
+          <>
+            <h3 className="sub-title">Saved terms</h3>
+            <ul className="settings-rows">
+              {data.pastTerms.map((t) => (
+                <li key={t.id} className="settings-row">
+                  <span className="grow">{t.name}</span>
+                  <ConfirmButton
+                    label="Delete"
+                    confirmLabel="Delete for good?"
+                    className="btn btn-quiet"
+                    onConfirm={() => update((d) => removePastTerm(d, t.id))}
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
     </div>
   );

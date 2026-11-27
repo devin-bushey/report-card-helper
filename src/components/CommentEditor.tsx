@@ -1,46 +1,58 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { askAi, MAX_NOTE_CHARS, type AiAction } from '../ai';
-import type { Student, Subject } from '../types';
+import { continueList, toggleList } from '../text';
+import { LEVELS, findLevel, type Level, type Status, type Student, type Subject } from '../types';
+
+export const COMMENT_BOX_ID = 'comment-box';
+
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+const MOD = IS_MAC ? '⌘' : 'Ctrl';
+const ALT = IS_MAC ? '⌥' : 'Alt';
+
+export interface PastComment {
+  id: string;
+  name: string;
+  text: string;
+  level?: Level;
+}
 
 interface Props {
   student: Student;
   subject: Subject;
   comment: string;
+  level: Level | undefined;
+  status: Status;
+  /** This student's comments for this subject from earlier terms, newest first. */
+  pastComments: PastComment[];
+  showPast: boolean;
   charLimit: number;
   passcode: string;
   aiStyle: string;
   onChange: (text: string) => void;
+  onLevelChange: (level: Level | undefined) => void;
+  onDoneChange: (done: boolean) => void;
+  onShowPastChange: (open: boolean) => void;
+  onCopy: () => void;
+  onCopyNext?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
 }
 
-export default function CommentEditor({ student, subject, comment, charLimit, passcode, aiStyle, onChange, onPrev, onNext }: Props) {
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
+export default function CommentEditor({
+  student, subject, comment, level, status, pastComments, showPast, charLimit, passcode, aiStyle,
+  onChange, onLevelChange, onDoneChange, onShowPastChange, onCopy, onCopyNext, onPrev, onNext,
+}: Props) {
   const [aiBusy, setAiBusy] = useState<AiAction | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [undoText, setUndoText] = useState<string | null>(null);
   const [aiNote, setAiNote] = useState('');
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
   const length = comment.trim().length;
   const over = length > charLimit;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(comment.trim());
-      setCopyError(false);
-      setCopied(true);
-    } catch {
-      setCopyError(true);
-    }
-  };
+  const empty = !comment.trim();
+  const done = status === 'done';
 
   const runAi = async (action: AiAction) => {
     if (!passcode) {
@@ -78,6 +90,38 @@ export default function CommentEditor({ student, subject, comment, charLimit, pa
     setAiNote('');
   };
 
+  // Typing edits clear the AI undo, the same as before.
+  const edit = (text: string) => {
+    onChange(text);
+    setUndoText(null);
+  };
+
+  /** Applies a list change right away (so fast typing can't race it), then restores the selection. */
+  const applyAndSelect = (box: HTMLTextAreaElement, text: string, start: number, end = start) => {
+    flushSync(() => edit(text));
+    box.focus();
+    box.setSelectionRange(start, end);
+  };
+
+  const onBoxKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    const box = e.currentTarget;
+    if (box.selectionStart !== box.selectionEnd) return;
+    const next = continueList(box.value, box.selectionStart);
+    if (!next) return;
+    e.preventDefault();
+    applyAndSelect(box, next.text, next.caret);
+  };
+
+  const toggleListOnSelection = () => {
+    const box = document.getElementById(COMMENT_BOX_ID) as HTMLTextAreaElement | null;
+    if (!box) return;
+    const hadSelection = box.selectionStart !== box.selectionEnd;
+    const next = toggleList(box.value, box.selectionStart, box.selectionEnd);
+    // With text selected, keep the changed lines selected. Otherwise put the cursor at the end of the line.
+    applyAndSelect(box, next.text, hadSelection ? next.start : next.end, next.end);
+  };
+
   const undo = () => {
     if (undoText === null) return;
     onChange(undoText);
@@ -87,49 +131,97 @@ export default function CommentEditor({ student, subject, comment, charLimit, pa
   return (
     <section className="panel editor">
       <div className="editor-head">
-        <button type="button" className="btn btn-quiet" onClick={onPrev} disabled={!onPrev} aria-label="Previous student">
+        <button type="button" className="btn btn-quiet" onClick={onPrev} disabled={!onPrev} aria-label="Previous student" title={`${ALT}+↑`}>
           ←
         </button>
         <h2 className="panel-title editor-title">
           {student.name} <span className="muted">· {subject.name}</span>
         </h2>
-        <button type="button" className="btn btn-quiet" onClick={onNext} disabled={!onNext} aria-label="Next student">
+        <button type="button" className="btn btn-quiet" onClick={onNext} disabled={!onNext} aria-label="Next student" title={`${ALT}+↓`}>
           →
         </button>
       </div>
 
+      {subject.graded && (
+        <div className="levels" role="radiogroup" aria-label="Proficiency level">
+          {LEVELS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              aria-checked={level === l.id}
+              className={`level ${level === l.id ? 'level-active' : ''}`}
+              title={level === l.id ? 'Click again to clear' : l.label}
+              onClick={() => onLevelChange(level === l.id ? undefined : l.id)}
+            >
+              {l.id === 'ie' ? l.code : l.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <textarea
+        id={COMMENT_BOX_ID}
         className="comment-box"
         lang="en-CA"
         spellCheck
         value={comment}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setUndoText(null);
-        }}
+        onChange={(e) => edit(e.target.value)}
+        onKeyDown={onBoxKeyDown}
         placeholder="Click lines on the right to build the comment, or type here."
         aria-label={`${subject.name} comment for ${student.name}`}
       />
 
+      <div className="count-bar" aria-hidden="true">
+        <div className={`count-bar-fill ${over ? 'count-bar-over' : ''}`} style={{ width: `${Math.min(100, (length / charLimit) * 100)}%` }} />
+      </div>
+
       <div className="editor-foot">
-        <span className={`count ${over ? 'count-over' : ''}`}>
-          {length} / {charLimit} characters{over ? ` (${length - charLimit} over)` : ''}
-        </span>
+        <div className="foot-left">
+          <button
+            type="button"
+            className={`done-toggle ${done ? 'done-toggle-on' : ''}`}
+            onClick={() => onDoneChange(!done)}
+            aria-pressed={done}
+            title={done ? 'Click to mark as not done' : 'Copying also marks it done'}
+          >
+            {done ? '✓ Done' : 'Mark done'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-quiet btn-small"
+            // Keep the text selection in the box when clicking.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleListOnSelection}
+            title="Turn the selected lines into a bulleted list, or back"
+          >
+            • List
+          </button>
+          <span className={`count ${over ? 'count-over' : ''}`}>
+            {length} / {charLimit}
+            {over ? ` (${length - charLimit} over)` : ''}
+          </span>
+        </div>
         <div className="actions">
           {undoText !== null && (
             <button type="button" className="btn btn-quiet" onClick={undo}>
               Undo
             </button>
           )}
-          <button type="button" className="btn" onClick={() => runAi('polish')} disabled={!comment.trim() || aiBusy !== null}>
+          <button type="button" className="btn" onClick={() => runAi('polish')} disabled={empty || aiBusy !== null}>
             {aiBusy === 'polish' ? 'Polishing…' : '✨ Polish'}
           </button>
-          <button type="button" className="btn" onClick={() => runAi('shorten')} disabled={!comment.trim() || aiBusy !== null}>
+          <button type="button" className="btn" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null}>
             {aiBusy === 'shorten' ? 'Shortening…' : 'Shorten'}
           </button>
-          <button type="button" className="btn btn-primary" onClick={copy} disabled={!comment.trim()}>
-            {copied ? 'Copied!' : 'Copy'}
+          <button type="button" className={`btn ${onCopyNext ? '' : 'btn-primary'}`} onClick={onCopy} disabled={empty}>
+            Copy
           </button>
+          {onCopyNext && (
+            <button type="button" className="btn btn-primary" onClick={onCopyNext} disabled={empty} title={`${MOD}+Enter`}>
+              Copy &amp; next →
+            </button>
+          )}
         </div>
       </div>
 
@@ -137,22 +229,21 @@ export default function CommentEditor({ student, subject, comment, charLimit, pa
         className="ai-note"
         onSubmit={(e) => {
           e.preventDefault();
-          if (comment.trim() && aiBusy === null) runAi('polish');
+          if (!empty && aiBusy === null) runAi('polish');
         }}
       >
         <input
           value={aiNote}
           onChange={(e) => setAiNote(e.target.value)}
           maxLength={MAX_NOTE_CHARS}
-          placeholder="Optional: ask the AI to… e.g. make it more encouraging"
+          placeholder="Optional request for Polish or Shorten, e.g. make it more encouraging"
           aria-label="Extra request for the AI"
         />
-        <p className="muted small">
-          Used by Polish and Shorten. {student.name}'s name is hidden from the AI, but other names are not.
-        </p>
+        {aiNote.trim() && (
+          <p className="muted small">{student.name}'s name is hidden from the AI, but other names are not.</p>
+        )}
       </form>
 
-      {copyError && <p className="error small">Copy didn't work. Click in the box, press Ctrl+A then Ctrl+C.</p>}
       {aiError && <p className="error small">{aiError}</p>}
 
       {suggestion !== null && (
@@ -174,6 +265,25 @@ export default function CommentEditor({ student, subject, comment, charLimit, pa
           </div>
         </div>
       )}
+
+      {pastComments.length > 0 && (
+        <details className="past" open={showPast} onToggle={(e) => onShowPastChange(e.currentTarget.open)}>
+          <summary>{pastComments.length === 1 ? `${pastComments[0].name} comment` : 'Earlier terms'}</summary>
+          {pastComments.map((t) => (
+            <div key={t.id} className="past-term">
+              <p className="past-head">
+                <strong>{t.name}</strong>
+                {t.level && <span className="level-code">{findLevel(t.level)?.label}</span>}
+              </p>
+              {t.text ? <p className="past-text">{t.text}</p> : <p className="muted small">No comment.</p>}
+            </div>
+          ))}
+        </details>
+      )}
+
+      <p className="muted small shortcuts">
+        <kbd>{MOD}</kbd> <kbd>Enter</kbd> copy and go to next · <kbd>{ALT}</kbd> <kbd>↑</kbd> <kbd>↓</kbd> change student · <kbd>{ALT}</kbd> <kbd>←</kbd> <kbd>→</kbd> change subject
+      </p>
     </section>
   );
 }

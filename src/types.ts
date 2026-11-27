@@ -1,21 +1,32 @@
 export type Pronouns = 'he' | 'she' | 'they';
 
+/** Provincial Proficiency Scale (K-9), plus IE for Insufficient Evidence. */
+export const LEVELS = [
+  { id: 'emerging', label: 'Emerging', code: 'EMG' },
+  { id: 'developing', label: 'Developing', code: 'DEV' },
+  { id: 'proficient', label: 'Proficient', code: 'PRF' },
+  { id: 'extending', label: 'Extending', code: 'EXT' },
+  { id: 'ie', label: 'Insufficient Evidence', code: 'IE' },
+] as const;
+
+export type Level = (typeof LEVELS)[number]['id'];
+
+/** How far along one student's comment for one subject is. */
+export type Status = 'empty' | 'started' | 'done';
+
+export const findLevel = (id: Level | undefined) => LEVELS.find((l) => l.id === id);
+
 export interface Student {
   id: string;
   name: string;
   pronouns: Pronouns;
 }
 
-export interface Link {
-  label: string;
-  url: string;
-}
-
 export interface Subject {
   id: string;
   name: string;
-  /** Links to the BC curriculum, shown above the comment lists. */
-  links?: Link[];
+  /** Gets a Proficiency Scale level. False for the overall comment. */
+  graded: boolean;
 }
 
 export interface CommentItem {
@@ -30,13 +41,28 @@ export interface CommentList {
   items: CommentItem[];
 }
 
+/** studentId -> subjectId -> value */
+export type ByStudent<T> = Record<string, Record<string, T>>;
+
+/** A finished term, kept so the teacher can look back while writing the next one. */
+export interface PastTerm {
+  id: string;
+  name: string;
+  comments: ByStudent<string>;
+  levels: ByStudent<Level>;
+}
+
 export interface AppData {
-  version: 4;
+  version: 6;
   subjects: Subject[];
   lists: CommentList[];
   students: Student[];
-  /** studentId -> subjectId -> comment text */
-  comments: Record<string, Record<string, string>>;
+  comments: ByStudent<string>;
+  levels: ByStudent<Level>;
+  /** Marked done by the teacher, or by copying. Editing the comment clears it. */
+  done: ByStudent<boolean>;
+  /** Newest first. */
+  pastTerms: PastTerm[];
   settings: {
     charLimit: number;
     /** Teacher's tone notes, added to every AI request. */

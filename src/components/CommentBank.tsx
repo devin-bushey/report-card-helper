@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { addItem, addList, moveList, removeItem, removeList, renameList, updateItem } from '../store';
-import { fillName, isUsed } from '../text';
-import type { AppData, CommentList, Link } from '../types';
+import { fillLine, isBullet, isLabel, isUsed, stripBullet } from '../text';
+import type { AppData, CommentList, Pronouns } from '../types';
 import ConfirmButton from './ConfirmButton';
 
 interface Props {
   subjectId: string;
-  links: Link[];
   lists: CommentList[];
   studentName: string | undefined;
+  pronouns: Pronouns | undefined;
   comment: string;
   onToggleLine: (filledLine: string) => void;
   update: (fn: (d: AppData) => AppData) => void;
 }
 
-export default function CommentBank({ subjectId, links, lists, studentName, comment, onToggleLine, update }: Props) {
+export default function CommentBank({ subjectId, lists, studentName, pronouns, comment, onToggleLine, update }: Props) {
   const [editing, setEditing] = useState(false);
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [newItems, setNewItems] = useState<Record<string, string>>({});
@@ -60,30 +60,18 @@ export default function CommentBank({ subjectId, links, lists, studentName, comm
             Done
           </button>
         ) : (
-          <button type="button" className="btn" onClick={() => setEditing(true)}>
-            ✎ Edit sections
+          <button type="button" className="btn btn-quiet btn-small" onClick={() => setEditing(true)}>
+            ✎ Edit
           </button>
         )}
       </div>
 
-      {links.length > 0 && (
-        <p className="curriculum-links small">
-          BC curriculum:{' '}
-          {links.map((link, i) => (
-            <span key={link.url}>
-              {i > 0 && ' · '}
-              <a href={link.url} target="_blank" rel="noopener noreferrer">
-                {link.label}
-              </a>
-            </span>
-          ))}
-        </p>
-      )}
-
       {editing ? (
         <>
           <p className="muted small">
-            Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> where the student's name should go.
+            Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> for the student's name, and{' '}
+            <code>{'{their}'}</code>, <code>{'{them}'}</code> or <code>{'{themselves}'}</code> for pronouns. Start a line
+            with <code>• </code> or <code>- </code> for a bullet.
           </p>
           <form className="add-row add-section" onSubmit={submitSection}>
             <input
@@ -168,19 +156,19 @@ export default function CommentBank({ subjectId, links, lists, studentName, comm
                   </li>
                 );
               }
-              const filled = fillName(item.text, studentName ?? 'Student');
+              const filled = fillLine(item.text, studentName ?? 'Student', pronouns);
               const used = studentName !== undefined && isUsed(comment, filled);
               return (
                 <li key={item.id}>
                   <button
                     type="button"
-                    className={`bank-item ${used ? 'bank-item-used' : ''}`}
+                    className={`bank-item ${used ? 'bank-item-used' : ''} ${isBullet(filled) ? 'bank-item-bullet' : ''} ${isLabel(filled) ? 'bank-item-label' : ''}`}
                     disabled={!studentName}
                     onClick={() => onToggleLine(filled)}
                     title={used ? 'Click to remove from the comment' : 'Click to add to the comment'}
                   >
                     <span className="bank-item-icon" aria-hidden="true">{used ? '✓' : '+'}</span>
-                    <span>{filled}</span>
+                    <span>{isBullet(filled) ? stripBullet(filled) : filled}</span>
                   </button>
                 </li>
               );

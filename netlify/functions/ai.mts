@@ -21,8 +21,10 @@ Rules:
 - Keep the teacher's meaning. Do not add facts, praise or concerns that are not in the comment or the teacher's request.
 - The student is written as ${PLACEHOLDER}. Keep ${PLACEHOLDER} exactly as written and never invent a name.
 - Keep BC reporting terms exactly as written: the proficiency levels (Emerging, Developing, Proficient, Extending) and competency names (for example Communication, Thinking, Personal and Social).
+- Keep French words and phrases exactly as written (for example "Je suis fière de toi.").
 - Use Canadian spelling.
-- Return only the finished comment as plain text: no heading, quotes, markdown or notes.`;
+- Return only the finished comment as plain text: no quotes, bold, markdown headings or notes. Keep the comment's own
+  layout: lines ending in ":" and bullet lines starting with "•" or "-" stay on their own lines, with the same bullet character.`;
 
 /** The teacher's saved tone notes come after the fixed rules, so they cannot remove them. */
 function systemPrompt(style: string): string {
@@ -36,16 +38,16 @@ ${style}
 }
 
 function instructions(action: Action, charLimit: number, pronouns: Pronouns, hasNote: boolean): string {
-  const pronounRule = `Start with ${PLACEHOLDER}. Later sentences may use ${PRONOUNS[pronouns]} pronouns for the student.`;
+  const pronounRule = `Use ${PLACEHOLDER} the first time the student is mentioned. After that, you may use ${PRONOUNS[pronouns]} pronouns for the student.`;
   const noteRule = hasNote
     ? ' Also follow the teacher\'s request below. It comes before the style notes if they disagree, but never before the rules.'
     : '';
   if (action === 'shorten') {
     const target = Math.floor(charLimit * 0.9);
-    return `Shorten this comment to under ${target} characters, including spaces. Keep the most important strengths and next steps. ${pronounRule}${noteRule}`;
+    return `Shorten this comment to under ${target} characters, including spaces. Keep the most important strengths and next steps. If it has bullet lists, keep the layout and drop or merge the least important bullets. ${pronounRule}${noteRule}`;
   }
   const length = hasNote ? 'keep it about the same length unless the request says otherwise' : 'keep it about the same length';
-  return `Rewrite this comment as one smooth paragraph. Remove repetition, vary how sentences begin, and ${length}. ${pronounRule}${noteRule}`;
+  return `Polish this comment. If it has headings and bullet lists, keep that layout and only improve the wording; otherwise rewrite it as one smooth paragraph. Where the comment covers them, put strengths first, then next steps, then how ${PLACEHOLDER} will be supported at school or home. Keep any opening or closing sentence at the start or end. Remove repetition, vary how sentences begin, and ${length}. ${pronounRule}${noteRule}`;
 }
 
 function userPrompt(action: Action, text: string, charLimit: number, pronouns: Pronouns, note: string): string {

@@ -4,7 +4,13 @@ A simple web app for writing report card comments. Built for a Grade 2/3 French 
 
 - Build lists of common comments for each subject. Starter lists follow the BC curriculum: each subject's Curricular Competencies, the Core Competencies (General tab), and the Provincial Proficiency Scale.
 - Click lines to add them to a student's comment. Click again to remove.
-- `{name}` in a line becomes the student's name.
+- `{name}` in a line becomes the student's name. `{their}`, `{them}` and `{themselves}` follow the student's pronouns. Lines ending in `:` and list items starting with `• ` (or `- `) go on their own line. In the comment box, Enter continues a list and **• List** turns lines into a list. Copy pastes real bullets and bold labels into Google Docs, and `•` lines into plain text boxes.
+- Pick each student's Proficiency Scale level (or IE) per subject. It is kept apart from the comment, like on the report.
+- Starter lines follow the teacher's own style. Subjects use SD61's feedback order: This term, Is able to, Working on, Moving forward. Settings can load the latest starter lines into saved data.
+- Paste a class list (one name per line) to add every student at once.
+- Each comment shows its status: not started (grey ring), started (half amber) or done (green check). Copying marks it done, editing it again sets it back to started, and **Mark done** sets it by hand. Tabs and the header show progress.
+- **Copy & next** copies the comment, marks it done and moves to the next student who isn't done. Shortcuts: Ctrl/⌘+Enter (copy and next), Alt/⌥+↑/↓ (change student), Alt/⌥+←/→ (change subject).
+- **Start new term** saves the term's comments and levels. While writing, open a student's earlier comment for reference.
 - Optional AI buttons: **Polish** (smooth the lines into a paragraph) and **Shorten** (fit the character limit).
   An optional box adds a one-off request, like "make it more encouraging". Tone notes for every request are editable in Settings.
 - Copy plain text into MyEducation BC.
@@ -28,7 +34,6 @@ Data lives in one browser on one computer. Clearing browser data deletes it. Chr
 ```sh
 npm install
 npm run dev          # app + AI function at http://localhost:5173 (reads .env)
-npm test
 npm run build
 ```
 

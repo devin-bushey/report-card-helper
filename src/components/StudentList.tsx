@@ -1,49 +1,69 @@
-import { useState, type ReactNode } from 'react';
-import type { Student } from '../types';
+import type { ReactNode } from 'react';
+import type { AppData, Status, Student } from '../types';
+import AddStudents from './AddStudents';
+
+const STATUS_LABEL: Record<Status, string> = { empty: 'Not started', started: 'Started', done: 'Done' };
+const STATUS_MARK: Record<Status, string> = { empty: '○', started: '◐', done: '✓' };
 
 interface Props {
   students: Student[];
   selectedId: string | undefined;
   onSelect: (id: string) => void;
-  onAdd: (name: string) => void;
-  hasComment: (studentId: string) => boolean;
+  update: (fn: (d: AppData) => AppData) => void;
+  status: (studentId: string) => Status;
+  doneCount: number;
+  /** Short level code for this subject, e.g. "PRF". */
+  levelCode: (studentId: string) => string | undefined;
   children?: ReactNode;
 }
 
-export default function StudentList({ students, selectedId, onSelect, onAdd, hasComment, children }: Props) {
-  const [name, setName] = useState('');
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    onAdd(name);
-    setName('');
-  };
-
+export default function StudentList({ students, selectedId, onSelect, update, status, doneCount, levelCode, children }: Props) {
   return (
-    <section className="panel students" aria-label="Students">
+    <section className={`panel students ${students.length > 0 ? 'has-students' : ''}`} aria-label="Students">
       <h2 className="panel-title">Students</h2>
       {students.length === 0 && <p className="muted small">Add your students to get started. First names are enough.</p>}
+
+      {/* Shown instead of the list in narrower windows. */}
+      {students.length > 0 && (
+        <select className="student-picker" value={selectedId} onChange={(e) => onSelect(e.target.value)} aria-label="Student">
+          {students.map((s) => {
+            const code = levelCode(s.id);
+            return (
+              <option key={s.id} value={s.id}>
+                {`${STATUS_MARK[status(s.id)]} ${s.name}${code ? ` · ${code}` : ''}`}
+              </option>
+            );
+          })}
+        </select>
+      )}
+
+      {students.length > 0 && (
+        <p className="students-progress small">
+          <strong>{doneCount}</strong> of {students.length} done
+        </p>
+      )}
+
       <ul className="student-list">
-        {students.map((s) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              className={`student ${s.id === selectedId ? 'student-active' : ''}`}
-              onClick={() => onSelect(s.id)}
-            >
-              <span className={`check ${hasComment(s.id) ? 'check-done' : ''}`} aria-hidden="true">
-                {hasComment(s.id) ? '✓' : ''}
-              </span>
-              {s.name}
-            </button>
-          </li>
-        ))}
+        {students.map((s) => {
+          const st = status(s.id);
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                className={`student ${s.id === selectedId ? 'student-active' : ''}`}
+                onClick={() => onSelect(s.id)}
+              >
+                <span className={`status status-${st}`} title={STATUS_LABEL[st]} aria-label={STATUS_LABEL[st]}>
+                  {st === 'done' ? '✓' : ''}
+                </span>
+                {s.name}
+                <span className="level-code">{levelCode(s.id)}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
-      <form className="add-row" onSubmit={submit}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Student name" aria-label="New student name" />
-        <button type="submit" className="btn">Add</button>
-      </form>
+      <AddStudents students={students} update={update} />
       {children}
     </section>
   );

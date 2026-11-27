@@ -31,11 +31,15 @@ export interface CommentList {
 }
 
 export interface AppData {
-  version: 1;
+  version: 4;
   subjects: Subject[];
   lists: CommentList[];
   students: Student[];
   /** studentId -> subjectId -> comment text */
   comments: Record<string, Record<string, string>>;
-  settings: { charLimit: number };
+  settings: {
+    charLimit: number;
+    /** Teacher's tone notes, added to every AI request. */
+    aiStyle: string;
+  };
 }

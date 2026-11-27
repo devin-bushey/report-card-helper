@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import {
   addStudent, addSubject, clearComments, moveSubject,
-  removeStudent, removeSubject, renameSubject, setCharLimit, updateStudent,
+  removeStudent, removeSubject, renameSubject, setAiStyle, setCharLimit, updateStudent,
 } from '../store';
+import { MAX_STYLE_CHARS } from '../ai';
+import { DEFAULT_AI_STYLE } from '../seed';
 import type { AppData, Pronouns } from '../types';
 import ConfirmButton from './ConfirmButton';
 
@@ -127,6 +129,29 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
           <span>Passcode</span>
           <input type="password" value={passcode} onChange={(e) => onPasscodeChange(e.target.value)} autoComplete="off" />
         </label>
+        <label className="field field-wide">
+          <span>Style notes</span>
+          <textarea
+            rows={6}
+            value={data.settings.aiStyle}
+            maxLength={MAX_STYLE_CHARS}
+            onChange={(e) => update((d) => setAiStyle(d, e.target.value))}
+          />
+        </label>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-quiet"
+            disabled={data.settings.aiStyle === DEFAULT_AI_STYLE}
+            onClick={() => update((d) => setAiStyle(d, DEFAULT_AI_STYLE))}
+          >
+            Reset to default
+          </button>
+        </div>
+        <p className="muted small">
+          Added to every Polish and Shorten. Blank uses the default. The AI always keeps your meaning, keeps BC terms like
+          Proficient, and never sees the student's name.
+        </p>
         <p className="muted small">
           Polish and Shorten send only the comment text. The student's name is swapped for "[Student]" first, so names never
           leave this computer.

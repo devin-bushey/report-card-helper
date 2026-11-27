@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addItem, addList, removeItem, removeList, renameList, updateItem } from '../store';
+import { addItem, addList, moveList, removeItem, removeList, renameList, updateItem } from '../store';
 import { fillName, isUsed } from '../text';
 import type { AppData, CommentList, Link } from '../types';
 import ConfirmButton from './ConfirmButton';
@@ -16,16 +16,22 @@ interface Props {
 
 export default function CommentBank({ subjectId, links, lists, studentName, comment, onToggleLine, update }: Props) {
   const [editing, setEditing] = useState(false);
-  const [newListTitle, setNewListTitle] = useState('');
+  const [newSectionTitle, setNewSectionTitle] = useState('');
   const [newItems, setNewItems] = useState<Record<string, string>>({});
+  const [focusSectionId, setFocusSectionId] = useState<string | null>(null);
 
   const finishEditing = () => {
-    // Drop lines left empty while editing.
+    // Drop empty lines and give blank sections a title.
     update((d) => ({
       ...d,
-      lists: d.lists.map((l) => (l.subjectId === subjectId ? { ...l, items: l.items.filter((i) => i.text.trim()) } : l)),
+      lists: d.lists.map((l) =>
+        l.subjectId === subjectId
+          ? { ...l, title: l.title.trim() || 'Untitled section', items: l.items.filter((i) => i.text.trim()) }
+          : l,
+      ),
     }));
     setEditing(false);
+    setFocusSectionId(null);
   };
 
   const submitItem = (listId: string) => {
@@ -35,20 +41,29 @@ export default function CommentBank({ subjectId, links, lists, studentName, comm
     setNewItems((prev) => ({ ...prev, [listId]: '' }));
   };
 
-  const submitList = (e: React.FormEvent) => {
+  const submitSection = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newListTitle.trim()) return;
-    update((d) => addList(d, subjectId, newListTitle));
-    setNewListTitle('');
+    if (!newSectionTitle.trim()) return;
+    const id = crypto.randomUUID();
+    update((d) => addList(d, subjectId, newSectionTitle, id));
+    setNewSectionTitle('');
+    // Jump to the new section so lines can be added right away.
+    setFocusSectionId(id);
   };
 
   return (
-    <section className="panel bank">
+    <section className="panel bank" aria-label="Comment bank">
       <div className="bank-head">
-        <h2 className="panel-title">Comment lists</h2>
-        <button type="button" className="btn btn-quiet" onClick={editing ? finishEditing : () => setEditing(true)}>
-          {editing ? 'Done' : 'Edit lists'}
-        </button>
+        <h2 className="panel-title">Comment bank</h2>
+        {editing ? (
+          <button type="button" className="btn btn-primary" onClick={finishEditing}>
+            Done
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={() => setEditing(true)}>
+            ✎ Edit sections
+          </button>
+        )}
       </div>
 
       {links.length > 0 && (
@@ -66,16 +81,29 @@ export default function CommentBank({ subjectId, links, lists, studentName, comm
       )}
 
       {editing ? (
-        <p className="muted small">
-          Write <code>{'{name}'}</code> where the student's name should go.
-        </p>
+        <>
+          <p className="muted small">
+            Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> where the student's name should go.
+          </p>
+          <form className="add-row add-section" onSubmit={submitSection}>
+            <input
+              value={newSectionTitle}
+              onChange={(e) => setNewSectionTitle(e.target.value)}
+              placeholder="New section, e.g. Work habits"
+              aria-label="New section title"
+            />
+            <button type="submit" className="btn">
+              Add section
+            </button>
+          </form>
+        </>
       ) : (
         !studentName && <p className="muted small">Pick a student, then click a line to add it.</p>
       )}
 
-      {lists.length === 0 && !editing && <p className="muted small">No lists yet. Click "Edit lists" to add one.</p>}
+      {lists.length === 0 && !editing && <p className="muted small">No sections yet. Click "Edit sections" to add one.</p>}
 
-      {lists.map((list) => (
+      {lists.map((list, index) => (
         <div key={list.id} className="bank-list">
           {editing ? (
             <div className="bank-list-edit-head">
@@ -83,12 +111,33 @@ export default function CommentBank({ subjectId, links, lists, studentName, comm
                 className="list-title-input"
                 value={list.title}
                 onChange={(e) => update((d) => renameList(d, list.id, e.target.value))}
-                aria-label="List title"
+                aria-label="Section title"
               />
+              <button
+                type="button"
+                className="btn btn-quiet"
+                disabled={index === 0}
+                onClick={() => update((d) => moveList(d, list.id, -1))}
+                aria-label={`Move ${list.title} up`}
+                title="Move up"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                disabled={index === lists.length - 1}
+                onClick={() => update((d) => moveList(d, list.id, 1))}
+                aria-label={`Move ${list.title} down`}
+                title="Move down"
+              >
+                ↓
+              </button>
               <ConfirmButton
-                label="Delete list"
-                confirmLabel="Delete?"
-                className="btn btn-quiet small"
+                label="Delete"
+                confirmLabel="Delete section?"
+                className="btn btn-quiet"
+                title="Delete this section and its lines"
                 onConfirm={() => update((d) => removeList(d, list.id))}
               />
             </div>
@@ -151,24 +200,15 @@ export default function CommentBank({ subjectId, links, lists, studentName, comm
                 onChange={(e) => setNewItems((prev) => ({ ...prev, [list.id]: e.target.value }))}
                 placeholder="New line, e.g. {name} reads with expression."
                 aria-label={`New line for ${list.title}`}
+                autoFocus={list.id === focusSectionId}
               />
-              <button type="submit" className="btn">Add</button>
+              <button type="submit" className="btn">
+                Add
+              </button>
             </form>
           )}
         </div>
       ))}
-
-      {editing && (
-        <form className="add-row new-list" onSubmit={submitList}>
-          <input
-            value={newListTitle}
-            onChange={(e) => setNewListTitle(e.target.value)}
-            placeholder="New list title, e.g. Work habits"
-            aria-label="New list title"
-          />
-          <button type="submit" className="btn">Add list</button>
-        </form>
-      )}
     </section>
   );
 }

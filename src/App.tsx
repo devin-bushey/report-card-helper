@@ -120,6 +120,7 @@ export default function App() {
                   comment={comment}
                   charLimit={data.settings.charLimit}
                   passcode={passcode}
+                  aiStyle={data.settings.aiStyle}
                   onChange={setCurrentComment}
                   onPrev={studentIndex > 0 ? () => setSelectedStudentId(data.students[studentIndex - 1].id) : undefined}
                   onNext={

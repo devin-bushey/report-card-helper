@@ -6,6 +6,7 @@ A simple web app for writing report card comments. Built for a Grade 2/3 French 
 - Click lines to add them to a student's comment. Click again to remove.
 - `{name}` in a line becomes the student's name.
 - Optional AI buttons: **Polish** (smooth the lines into a paragraph) and **Shorten** (fit the character limit).
+  An optional box adds a one-off request, like "make it more encouraging". Tone notes for every request are editable in Settings.
 - Copy plain text into MyEducation BC.
 
 ## Privacy
@@ -19,15 +20,14 @@ Data lives in one browser on one computer. Clearing browser data deletes it. Chr
 ## Tech
 
 - React + TypeScript + Vite (static site)
-- One Netlify Function (`netlify/functions/ai.mts`) that calls Claude (`claude-opus-5-5`, low effort)
+- One Netlify Function (`netlify/functions/ai.mts`) that calls the OpenAI Responses API (`gpt-6.2-sol` by default)
 - Hosted on Netlify
 
 ## Develop
 
 ```sh
 npm install
-npm run dev          # app only, AI buttons will not work
-npm run dev:netlify  # app + AI function at http://localhost:8888
+npm run dev          # app + AI function at http://localhost:5173 (reads .env)
 npm test
 npm run build
 ```
@@ -40,7 +40,8 @@ Pushing to `main` deploys to Netlify. In Netlify site settings, set these enviro
 
 | Variable | Purpose |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Claude API key. Set a monthly spend limit in the Anthropic Console. |
+| `OPENAI_API_KEY` | OpenAI API key. Set a monthly budget in the OpenAI dashboard. |
+| `OPENAI_MODEL` | Optional. Defaults to `gpt-6.2-sol`. |
 | `APP_PASSCODE` | Shared passcode the teacher enters once in Settings. Stops strangers using the AI. |
 
 The app works without these. Only the AI buttons need them.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { askAi, type AiAction } from '../ai';
+import { askAi, MAX_NOTE_CHARS, type AiAction } from '../ai';
 import type { Student, Subject } from '../types';
 
 interface Props {
@@ -8,18 +8,20 @@ interface Props {
   comment: string;
   charLimit: number;
   passcode: string;
+  aiStyle: string;
   onChange: (text: string) => void;
   onPrev?: () => void;
   onNext?: () => void;
 }
 
-export default function CommentEditor({ student, subject, comment, charLimit, passcode, onChange, onPrev, onNext }: Props) {
+export default function CommentEditor({ student, subject, comment, charLimit, passcode, aiStyle, onChange, onPrev, onNext }: Props) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [aiBusy, setAiBusy] = useState<AiAction | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [undoText, setUndoText] = useState<string | null>(null);
+  const [aiNote, setAiNote] = useState('');
 
   useEffect(() => {
     if (!copied) return;
@@ -56,6 +58,8 @@ export default function CommentEditor({ student, subject, comment, charLimit, pa
         pronouns: student.pronouns,
         charLimit,
         passcode,
+        style: aiStyle,
+        note: aiNote,
       });
       setSuggestion(text);
     } catch (err) {
@@ -70,6 +74,8 @@ export default function CommentEditor({ student, subject, comment, charLimit, pa
     setUndoText(comment);
     onChange(suggestion);
     setSuggestion(null);
+    // The request was for this one rewrite.
+    setAiNote('');
   };
 
   const undo = () => {
@@ -126,6 +132,25 @@ export default function CommentEditor({ student, subject, comment, charLimit, pa
           </button>
         </div>
       </div>
+
+      <form
+        className="ai-note"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (comment.trim() && aiBusy === null) runAi('polish');
+        }}
+      >
+        <input
+          value={aiNote}
+          onChange={(e) => setAiNote(e.target.value)}
+          maxLength={MAX_NOTE_CHARS}
+          placeholder="Optional: ask the AI to… e.g. make it more encouraging"
+          aria-label="Extra request for the AI"
+        />
+        <p className="muted small">
+          Used by Polish and Shorten. {student.name}'s name is hidden from the AI, but other names are not.
+        </p>
+      </form>
 
       {copyError && <p className="error small">Copy didn't work. Click in the box, press Ctrl+A then Ctrl+C.</p>}
       {aiError && <p className="error small">{aiError}</p>}

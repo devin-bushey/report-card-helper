@@ -1,10 +1,14 @@
-import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 import { timingSafeEqual } from 'node:crypto';
 
 export const config = { path: '/api/ai' };
 
-const MODEL = 'claude-opus-5-5';
+// Override with OPENAI_MODEL in Netlify if needed.
+const DEFAULT_MODEL = 'gpt-6.2-sol';
 const MAX_INPUT_CHARS = 4000;
+// Keep in sync with src/ai.ts.
+const MAX_STYLE_CHARS = 1000;
+const MAX_NOTE_CHARS = 500;
 const PLACEHOLDER = '[Student]';
 
 const PRONOUNS = { he: 'he/him', she: 'she/her', they: 'they/them' } as const;
@@ -14,20 +18,39 @@ type Action = 'polish' | 'shorten';
 const SYSTEM = `You edit report card comments written by an elementary teacher in Greater Victoria, British Columbia, Canada. The class is a Grade 2/3 French Immersion class, but all comments are written in English. Parents read these comments.
 
 Rules:
-- Keep the teacher's meaning. Do not add facts, praise or concerns that are not in the original.
+- Keep the teacher's meaning. Do not add facts, praise or concerns that are not in the comment or the teacher's request.
 - The student is written as ${PLACEHOLDER}. Keep ${PLACEHOLDER} exactly as written and never invent a name.
 - Keep BC reporting terms exactly as written: the proficiency levels (Emerging, Developing, Proficient, Extending) and competency names (for example Communication, Thinking, Personal and Social).
 - Use Canadian spelling.
-- Use a warm, clear, professional tone in plain language parents understand.
 - Return only the finished comment as plain text: no heading, quotes, markdown or notes.`;
 
-function instructions(action: Action, charLimit: number, pronouns: Pronouns): string {
+/** The teacher's saved tone notes come after the fixed rules, so they cannot remove them. */
+function systemPrompt(style: string): string {
+  if (!style) return SYSTEM;
+  return `${SYSTEM}
+
+The teacher's style notes. Follow them unless they break a rule above.
+<style_notes>
+${style}
+</style_notes>`;
+}
+
+function instructions(action: Action, charLimit: number, pronouns: Pronouns, hasNote: boolean): string {
   const pronounRule = `Start with ${PLACEHOLDER}. Later sentences may use ${PRONOUNS[pronouns]} pronouns for the student.`;
+  const noteRule = hasNote
+    ? ' Also follow the teacher\'s request below. It comes before the style notes if they disagree, but never before the rules.'
+    : '';
   if (action === 'shorten') {
     const target = Math.floor(charLimit * 0.9);
-    return `Shorten this comment to under ${target} characters, including spaces. Keep the most important strengths and next steps. ${pronounRule}`;
+    return `Shorten this comment to under ${target} characters, including spaces. Keep the most important strengths and next steps. ${pronounRule}${noteRule}`;
   }
-  return `Rewrite this comment as one smooth paragraph. Remove repetition, vary how sentences begin, and keep it about the same length. ${pronounRule}`;
+  const length = hasNote ? 'keep it about the same length unless the request says otherwise' : 'keep it about the same length';
+  return `Rewrite this comment as one smooth paragraph. Remove repetition, vary how sentences begin, and ${length}. ${pronounRule}${noteRule}`;
+}
+
+function userPrompt(action: Action, text: string, charLimit: number, pronouns: Pronouns, note: string): string {
+  const request = note ? `\n\n<teacher_request>\n${note}\n</teacher_request>` : '';
+  return `${instructions(action, charLimit, pronouns, Boolean(note))}${request}\n\n<comment>\n${text}\n</comment>`;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -44,20 +67,20 @@ export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
   const expected = process.env.APP_PASSCODE;
-  if (!expected || !process.env.ANTHROPIC_API_KEY) {
-    return json({ error: 'AI is not set up yet. Add ANTHROPIC_API_KEY and APP_PASSCODE in Netlify.' }, 503);
+  if (!expected || !process.env.OPENAI_API_KEY) {
+    return json({ error: 'AI is not set up yet. Add OPENAI_API_KEY and APP_PASSCODE in Netlify.' }, 503);
   }
   if (!passcodeMatches(req.headers.get('x-app-passcode') ?? '', expected)) {
     return json({ error: 'Wrong passcode. Check it in Settings.' }, 401);
   }
 
-  let body: { action?: unknown; text?: unknown; charLimit?: unknown; pronouns?: unknown };
+  let body: { action?: unknown; text?: unknown; charLimit?: unknown; pronouns?: unknown; style?: unknown; note?: unknown };
   try {
     body = await req.json();
   } catch {
     return json({ error: 'Bad request.' }, 400);
   }
-  const { action, text, charLimit, pronouns } = body;
+  const { action, text, charLimit, pronouns, style = '', note = '' } = body;
   if (
     (action !== 'polish' && action !== 'shorten') ||
     typeof text !== 'string' ||
@@ -66,51 +89,53 @@ export default async (req: Request): Promise<Response> => {
     typeof charLimit !== 'number' ||
     charLimit < 50 ||
     typeof pronouns !== 'string' ||
-    !(pronouns in PRONOUNS)
+    !(pronouns in PRONOUNS) ||
+    typeof style !== 'string' ||
+    style.length > MAX_STYLE_CHARS ||
+    typeof note !== 'string' ||
+    note.length > MAX_NOTE_CHARS
   ) {
     return json({ error: 'Bad request.' }, 400);
   }
 
+  const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
   try {
-    const client = new Anthropic();
-    const message = await client.beta.messages
-      .stream({
-        model: MODEL,
-        max_tokens: 8000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        output_config: { effort: 'low' },
-        system: SYSTEM,
-        messages: [
-          {
-            role: 'user',
-            content: `${instructions(action, charLimit, pronouns as Pronouns)}\n\n<comment>\n${text}\n</comment>`,
-          },
-        ],
-      })
-      .finalMessage();
+    const client = new OpenAI(); // reads OPENAI_API_KEY
+    const response = await client.responses.create({
+      model,
+      instructions: systemPrompt(style.trim()),
+      input: userPrompt(action, text, charLimit, pronouns as Pronouns, note.trim()),
+      max_output_tokens: 4000,
+    });
 
-    if (message.stop_reason === 'refusal') {
-      return json({ error: 'The AI declined to rewrite this comment. Try editing it by hand.' }, 422);
+    const result = response.output_text.trim();
+    if (!result) {
+      const refused = response.output.some(
+        (item) => item.type === 'message' && item.content.some((part) => part.type === 'refusal'),
+      );
+      if (refused || response.incomplete_details?.reason === 'content_filter') {
+        return json({ error: 'The AI declined to rewrite this comment. Try editing it by hand.' }, 422);
+      }
+      return json({ error: 'The AI did not finish. Please try again.' }, 502);
     }
-    const result = message.content
-      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-      .join('')
-      .trim();
-    if (!result || message.stop_reason === 'max_tokens') {
+    if (response.status === 'incomplete') {
       return json({ error: 'The AI did not finish. Please try again.' }, 502);
     }
     return json({ text: result });
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) {
-      console.error('Anthropic auth failed', err.message);
-      return json({ error: 'The AI key is not valid. Check ANTHROPIC_API_KEY in Netlify.' }, 503);
+    if (err instanceof OpenAI.AuthenticationError) {
+      console.error('OpenAI auth failed', err.message);
+      return json({ error: 'The AI key is not valid. Check OPENAI_API_KEY in Netlify.' }, 503);
     }
-    if (err instanceof Anthropic.RateLimitError) {
-      return json({ error: 'The AI is busy. Wait a minute and try again.' }, 429);
+    if (err instanceof OpenAI.NotFoundError) {
+      console.error('OpenAI model not found', model, err.message);
+      return json({ error: `The AI model "${model}" is not available. Check OPENAI_MODEL in Netlify.` }, 503);
     }
-    if (err instanceof Anthropic.APIError) {
-      console.error('Anthropic API error', err.status, err.message);
+    if (err instanceof OpenAI.RateLimitError) {
+      return json({ error: 'The AI is busy or out of credit. Wait a minute and try again.' }, 429);
+    }
+    if (err instanceof OpenAI.APIError) {
+      console.error('OpenAI API error', err.status, err.message);
       return json({ error: 'The AI service had a problem. Please try again.' }, 502);
     }
     console.error('AI function failed', err);

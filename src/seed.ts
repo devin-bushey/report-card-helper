@@ -19,6 +19,40 @@ interface StarterSubject {
 // Starter lines for a Grade 2/3 French Immersion class. Comments are written in English.
 // Source: curriculum.gov.bc.ca, Grade 2 and 3 Curricular Competencies and Core Competencies.
 const STARTER: Record<string, StarterSubject> = {
+  'Main Comment': {
+    // The overall report card comment. Not graded, so no Proficiency list.
+    lists: {
+      Opening: [
+        '{name} has had a positive and productive term in our Grade 2/3 French Immersion class.',
+        '{name} continues to grow as a learner and as a member of our classroom community.',
+        '{name} has settled into the routines of our class with confidence.',
+      ],
+      'Overall progress': [
+        '{name} is making steady progress in all areas of learning.',
+        '{name} is meeting grade-level expectations in most areas.',
+        '{name} is becoming a more confident French speaker and reader.',
+        '{name} is working hard and making good progress with support in some areas.',
+      ],
+      Highlights: [
+        '{name} brings enthusiasm and curiosity to our classroom every day.',
+        '{name} is a kind friend who helps and includes others.',
+        '{name} takes pride in learning and works hard to do a great job.',
+      ],
+      Goals: [
+        'A goal for {name} this term is to read French books at home each week.',
+        'A goal for {name} this term is to share ideas more often during class discussions.',
+        'A goal for {name} this term is to stay focused during independent work time.',
+      ],
+      'Home support': [
+        "Reading together at home, in French or English, will continue to support {name}'s learning.",
+        'Thank you for your continued support at home.',
+      ],
+      Closing: [
+        'It has been a pleasure teaching {name} this term.',
+        "I look forward to seeing {name}'s continued growth.",
+      ],
+    },
+  },
   Français: {
     phrase: 'French',
     slug: 'fral',
@@ -193,6 +227,56 @@ const STARTER: Record<string, StarterSubject> = {
       ],
     },
   },
+  'Career Education': {
+    phrase: 'career education',
+    slug: 'career-education',
+    // The curriculum lists these competencies without group headings, so the sections are plain groupings.
+    lists: {
+      'Strengths and goals': [
+        '{name} recognizes personal strengths, interests and accomplishments.',
+        '{name} sets realistic learning goals and works toward them.',
+        '{name} understands why learning matters now and in the future.',
+      ],
+      'Working with others': [
+        '{name} builds positive relationships with classmates.',
+        '{name} shares ideas, feelings and information respectfully.',
+        '{name} works respectfully with others toward common goals.',
+      ],
+      'Roles and work habits': [
+        '{name} shows effective work habits and keeps materials organized.',
+        '{name} can describe the roles of people at school, at home and in the community.',
+        '{name} is curious about the skills needed for different jobs in our community.',
+      ],
+      'Next steps': [
+        'Next, {name} will work on setting a small learning goal and checking progress.',
+        'Next, {name} will practise keeping materials and work organized.',
+        '{name} is encouraged to talk at home about the jobs of family and community members.',
+      ],
+    },
+  },
+  ADST: {
+    phrase: 'applied design, skills and technologies',
+    slug: 'adst',
+    lists: {
+      'Applied Design': [
+        '{name} generates creative ideas from personal experiences and interests.',
+        '{name} builds on the ideas of others and chooses an idea to pursue.',
+        '{name} chooses tools and materials thoughtfully to make a product.',
+        '{name} uses trial and error to solve problems and improve designs.',
+        '{name} proudly shares finished designs and explains the thinking behind them.',
+      ],
+      'Applied Skills': [
+        '{name} uses materials, tools and technology safely.',
+        '{name} develops new skills through play and working with others.',
+      ],
+      'Applied Technologies': ['{name} explores simple tools and technologies with curiosity.'],
+      'Next steps': [
+        'Next, {name} will work on testing a design and making changes to improve it.',
+        'Next, {name} will practise explaining the design process to others.',
+        '{name} is encouraged to try new tools and materials with care.',
+      ],
+    },
+  },
   General: {
     links: [
       { label: 'Core Competencies', url: `${CURRICULUM}/competencies` },
@@ -248,26 +332,39 @@ export function starterLinks(subjectName: string): Link[] | undefined {
   return entry && linksFor(entry[1]);
 }
 
+function buildSubject(subjectName: string, starter: StarterSubject): { subject: Subject; lists: CommentList[] } {
+  const subject: Subject = { id: newId(), name: subjectName, links: linksFor(starter) };
+  const toList = (title: string, lines: string[]): CommentList => ({
+    id: newId(),
+    subjectId: subject.id,
+    title,
+    items: lines.map((text) => ({ id: newId(), text })),
+  });
+  const lists = Object.entries(starter.lists).map(([title, lines]) => toList(title, lines));
+  if (starter.phrase) lists.unshift(toList('Proficiency', proficiencyLines(starter.phrase)));
+  return { subject, lists };
+}
+
+/** A starter subject with its sections, by exact name. Used to add new starter subjects to saved data. */
+export function createStarterSubject(subjectName: string): { subject: Subject; lists: CommentList[] } | undefined {
+  const starter = STARTER[subjectName];
+  return starter && buildSubject(subjectName, starter);
+}
+
+/** Starting tone notes for the AI. The teacher can edit them in Settings. */
+export const DEFAULT_AI_STYLE = `- Use warm, accessible language.
+- Write so a Grade 6 student could read and understand it: short sentences and everyday words.
+- Keep the language and terminology polished and professional. Simple does not mean casual: no slang, no exclamation marks.
+- Avoid education jargon (for example "demonstrates proficiency in", "leverages", "metacognitive"). Keep BC terms like Proficient and Communication.`;
+
 export function createSeedData(): AppData {
-  const subjects: Subject[] = [];
-  const lists: CommentList[] = [];
-
-  const addList = (subjectId: string, title: string, lines: string[]) =>
-    lists.push({ id: newId(), subjectId, title, items: lines.map((text) => ({ id: newId(), text })) });
-
-  for (const [subjectName, starter] of Object.entries(STARTER)) {
-    const subject: Subject = { id: newId(), name: subjectName, links: linksFor(starter) };
-    subjects.push(subject);
-    if (starter.phrase) addList(subject.id, 'Proficiency', proficiencyLines(starter.phrase));
-    for (const [title, lines] of Object.entries(starter.lists)) addList(subject.id, title, lines);
-  }
-
+  const built = Object.entries(STARTER).map(([name, starter]) => buildSubject(name, starter));
   return {
-    version: 1,
-    subjects,
-    lists,
+    version: 4,
+    subjects: built.map((b) => b.subject),
+    lists: built.flatMap((b) => b.lists),
     students: [],
     comments: {},
-    settings: { charLimit: 1000 },
+    settings: { charLimit: 1000, aiStyle: DEFAULT_AI_STYLE },
   };
 }

@@ -14,7 +14,6 @@ interface Props {
   levelLabel: string;
   comment: string;
   aiStyle: string;
-  charLimit: number;
   /** Adds a sentence to the end of the comment. */
   onAdd: (sentence: string) => void;
   /** Uses AI-changed text for the whole comment, so Undo can bring the old one back. */
@@ -31,7 +30,7 @@ interface Props {
  * are added only when the teacher clicks them. It clears when the student or subject changes.
  */
 export default function AskAi({
-  studentName, pronouns, subjectName, levelLabel, comment, aiStyle, charLimit, onAdd, onUseAiText, onFind, undoCount, onSignIn,
+  studentName, pronouns, subjectName, levelLabel, comment, aiStyle, onAdd, onUseAiText, onFind, undoCount, onSignIn,
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -129,7 +128,6 @@ export default function AskAi({
                     suggestions={m.edits}
                     label=""
                     comment={comment}
-                    charLimit={charLimit}
                     onFind={onFind}
                     onAccept={(id) => acceptEdit(i, id)}
                     onReject={(id) => setEditStatus(i, [id], 'rejected')}
@@ -156,7 +154,12 @@ export default function AskAi({
               </div>
             ),
           )}
-          {busy && <p className="muted small">Thinking…</p>}
+          {busy && (
+            <p className="ai-status small" role="status">
+              <span className="spinner" aria-hidden="true" />
+              Thinking…
+            </p>
+          )}
           <div ref={endRef} />
         </div>
       )}
@@ -193,9 +196,10 @@ export default function AskAi({
       </form>
 
       <div className="ai-tools">
+        <span className="ai-lead">Quick ask</span>
         <div className="chips" role="group" aria-label="Quick questions">
           {quick.map((q) => (
-            <button key={q.label} type="button" className="chip chip-quiet" onClick={() => send(q.text)} disabled={busy} title={q.text}>
+            <button key={q.label} type="button" className="chip chip-quiet" onClick={() => send(q.text)} disabled={busy} title={`Asks now: ${q.text}`}>
               {q.label}
             </button>
           ))}

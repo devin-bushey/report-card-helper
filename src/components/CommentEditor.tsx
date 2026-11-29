@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { MAX_NOTE_CHARS, NotSignedInError, polishSuggestions, shortenComment, TONES, type Tone } from '../ai';
-import { appendLine, continueList, replaceOnce, toggleList } from '../text';
+import { appendLine, continueList, countWords, replaceOnce, toggleList } from '../text';
 import { findLevel, LEVELS, type Level, type Status, type Student, type Subject } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
 import AskAi from './AskAi';
+
+const REVIEW_NOTE = 'Nothing changes until you accept it.';
 
 export const COMMENT_BOX_ID = 'comment-box';
 
@@ -18,7 +20,6 @@ interface Props {
   comment: string;
   level: Level | undefined;
   status: Status;
-  charLimit: number;
   /** Opens Settings, where the teacher signs in. */
   onSignIn: () => void;
   aiStyle: string;
@@ -32,7 +33,7 @@ interface Props {
 }
 
 export default function CommentEditor({
-  student, subject, comment, level, status, charLimit, onSignIn, aiStyle,
+  student, subject, comment, level, status, onSignIn, aiStyle,
   onChange, onLevelChange, onDoneChange, onCopy, onCopyNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<'polish' | 'shorten' | null>(null);
@@ -48,8 +49,7 @@ export default function CommentEditor({
   const [customOpen, setCustomOpen] = useState(false);
   const [aiNote, setAiNote] = useState('');
 
-  const length = comment.trim().length;
-  const over = length > charLimit;
+  const words = countWords(comment);
   const empty = !comment.trim();
   const done = status === 'done';
 
@@ -63,7 +63,7 @@ export default function CommentEditor({
     setSuggestions(null);
     setShortened(null);
     const note = customOpen ? aiNote : '';
-    const request = { comment, studentName: student.name, pronouns: student.pronouns, charLimit, style: aiStyle, note };
+    const request = { comment, studentName: student.name, pronouns: student.pronouns, style: aiStyle, note };
     try {
       if (action === 'shorten') {
         setShortened(await shortenComment(request));
@@ -230,10 +230,6 @@ export default function CommentEditor({
         aria-label={`${subject.name} comment for ${student.name}`}
       />
 
-      <div className="count-bar" aria-hidden="true">
-        <div className={`count-bar-fill ${over ? 'count-bar-over' : ''}`} style={{ width: `${Math.min(100, (length / charLimit) * 100)}%` }} />
-      </div>
-
       <div className="editor-foot">
         <div className="foot-left">
           <button
@@ -255,10 +251,7 @@ export default function CommentEditor({
           >
             • List
           </button>
-          <span className={`count ${over ? 'count-over' : ''}`}>
-            {length} / {charLimit}
-            {over ? ` (${length - charLimit} over)` : ''}
-          </span>
+          <span className="count">{words} {words === 1 ? 'word' : 'words'}</span>
         </div>
         <div className="actions">
           {undoText !== null && (
@@ -282,13 +275,13 @@ export default function CommentEditor({
           <span className="ai-row-label">Improve</span>
           <div className="ai-row-body">
             <div className="ai-tools">
-              <button type="button" className="btn btn-small" onClick={() => runAi('polish')} disabled={empty || aiBusy !== null}>
+              <button type="button" className="btn btn-small" onClick={() => runAi('polish')} disabled={empty || aiBusy !== null} title={`Suggests fixes right away. ${REVIEW_NOTE}`}>
                 {aiBusy === 'polish' && !busyTone ? 'Polishing…' : '✨ Polish'}
               </button>
-              <button type="button" className="btn btn-small" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null}>
+              <button type="button" className="btn btn-small" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null} title={`Writes a shorter version right away. ${REVIEW_NOTE}`}>
                 {aiBusy === 'shorten' ? 'Shortening…' : 'Shorten'}
               </button>
-              <span className="ai-divider" aria-hidden="true" />
+              <span className="ai-lead">or make it</span>
               <div className="chips" role="group" aria-label="Polish with a tone">
                 {TONES.map((t) => (
                   <button
@@ -297,9 +290,10 @@ export default function CommentEditor({
                     className={`chip ${busyTone === t.id ? 'chip-active' : ''}`}
                     onClick={() => runAi('polish', t.id)}
                     disabled={empty || aiBusy !== null}
-                    title={`Polish so it sounds ${t.label.toLowerCase()}`}
+                    title={`Polish now so it sounds ${t.label.toLowerCase()}. ${REVIEW_NOTE}`}
                   >
-                    {busyTone === t.id ? `${t.label}…` : t.label}
+                    {busyTone === t.id && <span className="spinner" aria-hidden="true" />}
+                    {t.label}
                   </button>
                 ))}
                 <button
@@ -353,6 +347,14 @@ export default function CommentEditor({
               </div>
             )}
 
+            {aiBusy && (
+              <p className="ai-status small" role="status">
+                <span className="spinner" aria-hidden="true" />
+                {aiBusy === 'shorten' ? 'Shortening' : busyTone ? `Polishing to sound ${TONES.find((t) => t.id === busyTone)!.label.toLowerCase()}` : 'Polishing'}
+                … {REVIEW_NOTE}
+              </p>
+            )}
+
             {aiError && <p className="error small">{aiError}</p>}
 
             {suggestions && (
@@ -360,7 +362,6 @@ export default function CommentEditor({
                 suggestions={suggestions}
                 label={suggestionsLabel}
                 comment={comment}
-                charLimit={charLimit}
                 onFind={findInBox}
                 onAccept={acceptEdit}
                 onReject={(id) => setStatus([id], 'rejected')}
@@ -373,8 +374,8 @@ export default function CommentEditor({
               <div className="suggestion">
                 <div className="suggestion-head">
                   <strong>Shorter version</strong>
-                  <span className={`count ${shortened.length > charLimit ? 'count-over' : ''}`}>
-                    {shortened.length} / {charLimit}
+                  <span className="count">
+                    {countWords(shortened)} words, was {words}
                   </span>
                 </div>
                 <p className="suggestion-text">{shortened}</p>
@@ -402,7 +403,6 @@ export default function CommentEditor({
               levelLabel={levelLabel}
               comment={comment}
               aiStyle={aiStyle}
-              charLimit={charLimit}
               onAdd={(sentence) => edit(appendLine(comment, sentence))}
               onUseAiText={applyAiText}
               onFind={findInBox}

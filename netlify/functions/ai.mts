@@ -7,7 +7,7 @@ export const config = { path: '/api/ai' };
 // Override with OPENAI_MODEL in Netlify if needed.
 const DEFAULT_MODEL = 'gpt-6.2-sol';
 // Long enough for a 2000-word comment.
-const MAX_INPUT_CHARS = 16000;
+const MAX_INPUT_CHARS = 40000;
 // Keep in sync with src/ai.ts.
 const MAX_STYLE_CHARS = 1000;
 const MAX_NOTE_CHARS = 500;
@@ -71,9 +71,9 @@ const request = (note: string) => (note ? `\n\n<teacher_request>\n${note}\n</tea
 
 const NOTE_RULE = ' Also follow the teacher\'s request below. It comes before the style notes if they disagree, but never before the rules.';
 
-function shortenPrompt(text: string, charLimit: number, pronouns: Pronouns, note: string): string {
-  const target = Math.floor(charLimit * 0.9);
-  return `Shorten this comment to under ${target} characters, including spaces. Keep the most important strengths and next steps. If it has bullet lists, keep the layout and drop or merge the least important bullets. ${pronounRule(pronouns)}${note ? NOTE_RULE : ''}
+function shortenPrompt(text: string, pronouns: Pronouns, note: string): string {
+  const target = Math.floor(text.trim().length * 0.7);
+  return `Shorten this comment to about ${target} characters, including spaces. Keep the most important strengths and next steps. If it has bullet lists, keep the layout and drop or merge the least important bullets. ${pronounRule(pronouns)}${note ? NOTE_RULE : ''}
 
 Return only the finished comment as plain text: no quotes, bold, markdown headings or notes. Keep the comment's own layout: lines ending in ":" and bullet lines starting with "•" or "-" stay on their own lines, with the same bullet character.${request(note)}
 
@@ -82,7 +82,7 @@ ${text}
 </comment>`;
 }
 
-function polishPrompt(text: string, charLimit: number, pronouns: Pronouns, tone: Tone | '', note: string): string {
+function polishPrompt(text: string, pronouns: Pronouns, tone: Tone | '', note: string): string {
   const goal = tone
     ? `${TONES[tone]} Change the sentences that need it most, up to ${MAX_EDITS}.`
     : note
@@ -96,7 +96,7 @@ For each change:
 - "why" says what the change does in 2 to 4 words, for example "smoother wording" or "removes repetition".
 - Each sentence is in at most one change. List the changes in the order they appear in the comment.
 - ${pronounRule(pronouns)} Only switch to a pronoun where ${PLACEHOLDER} is already named earlier in the comment.
-- Keep the whole comment under ${charLimit} characters.${request(note)}
+- Keep the comment about the same length or shorter.${request(note)}
 
 <comment>
 ${text}
@@ -178,17 +178,16 @@ function build(body: Body, model: string): Built | null {
   const base = { model, max_output_tokens: 16000 };
 
   if (action === 'polish' || action === 'shorten') {
-    const { text, charLimit, tone = '' } = body;
+    const { text, tone = '' } = body;
     if (!isText(text, MAX_INPUT_CHARS) || !text.trim()) return null;
-    if (typeof charLimit !== 'number' || charLimit < 50) return null;
     if (tone !== '' && (typeof tone !== 'string' || !(tone in TONES))) return null;
     const instructions = withStyle(EDIT_SYSTEM, style.trim());
     const declined = 'The AI declined to rewrite this comment. Try editing it by hand.';
     if (action === 'shorten') {
-      return { params: { ...base, instructions, input: shortenPrompt(text, charLimit, p, note.trim()) }, structured: false, declined };
+      return { params: { ...base, instructions, input: shortenPrompt(text, p, note.trim()) }, structured: false, declined };
     }
     return {
-      params: { ...base, instructions, input: polishPrompt(text, charLimit, p, tone as Tone | '', note.trim()), text: { format: EDITS_FORMAT } },
+      params: { ...base, instructions, input: polishPrompt(text, p, tone as Tone | '', note.trim()), text: { format: EDITS_FORMAT } },
       structured: true,
       declined,
     };

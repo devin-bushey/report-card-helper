@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   addSubject, moveSubject, removeStudent, removeSubject,
-  renameSubject, resetStarterLists, setAiStyle, setCharLimit, setSubjectGraded, updateStudent,
+  renameSubject, resetStarterLists, setAiStyle, setSubjectGraded, updateStudent,
 } from '../store';
 import { MAX_STYLE_CHARS } from '../ai';
 import { DEFAULT_AI_STYLE } from '../seed';
@@ -152,20 +152,7 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
         </div>
       </Section>
 
-      <Section title="Report card" intro="Match the limit to the one in MyEducation BC.">
-        <label className="field">
-          <span>Character limit per comment</span>
-          <input
-            type="number"
-            min={100}
-            step={50}
-            value={data.settings.charLimit}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (n > 0) update((d) => setCharLimit(d, n));
-            }}
-          />
-        </label>
+      <Section title="Report card" intro="Copy every comment at once.">
         <ClassWriteUp data={data} />
       </Section>
 

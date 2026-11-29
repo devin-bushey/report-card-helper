@@ -11,7 +11,6 @@ interface Props {
   /** e.g. "Warmer", shown in the heading. */
   label: string;
   comment: string;
-  charLimit: number;
   /** Selects the sentence in the comment box so the teacher can see where it is. */
   onFind: (text: string) => void;
   onAccept: (id: number) => void;
@@ -34,7 +33,7 @@ export function applyAll(comment: string, suggestions: Suggestion[]): { text: st
   return { text, used };
 }
 
-export default function AiSuggestions({ suggestions, label, comment, charLimit, onFind, onAccept, onReject, onAcceptAll, onClose }: Props) {
+export default function AiSuggestions({ suggestions, label, comment, onFind, onAccept, onReject, onAcceptAll, onClose }: Props) {
   const pending = suggestions.filter((s) => s.status === 'pending');
   const handled = suggestions.length - pending.length;
 
@@ -62,11 +61,6 @@ export default function AiSuggestions({ suggestions, label, comment, charLimit, 
           {handled > 0 && <span className="muted"> · {handled} done</span>}
         </strong>
         <div className="actions">
-          {usable > 0 && (
-            <span className={`count ${all.text.length > charLimit ? 'count-over' : ''}`} title="Length if you use them all">
-              {all.text.trim().length} / {charLimit}
-            </span>
-          )}
           <button type="button" className="btn btn-small" onClick={onAcceptAll} disabled={usable === 0}>
             ✓ Use all
           </button>

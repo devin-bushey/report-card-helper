@@ -293,7 +293,6 @@ export default function App() {
                   subject={subject}
                   comment={comment}
                   level={getLevel(data, student.id, subject.id)}
-                  charLimit={data.settings.charLimit}
                   onSignIn={() => setView('settings')}
                   aiStyle={data.settings.aiStyle}
                   onChange={setCurrentComment}

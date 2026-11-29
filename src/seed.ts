@@ -658,7 +658,7 @@ export const DEFAULT_AI_STYLE = `- Use warm, encouraging, accessible language, w
 export function createSeedData(): AppData {
   const built = Object.entries(STARTER).map(([name, starter]) => buildSubject(name, starter));
   return {
-    version: 7,
+    version: 8,
     subjects: built.map((b) => b.subject),
     lists: built.flatMap((b) => b.lists),
     students: [],
@@ -666,6 +666,6 @@ export function createSeedData(): AppData {
     levels: {},
     done: {},
     pastTerms: [],
-    settings: { charLimit: 1000, aiStyle: DEFAULT_AI_STYLE },
+    settings: { aiStyle: DEFAULT_AI_STYLE },
   };
 }

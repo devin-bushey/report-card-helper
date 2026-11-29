@@ -1,6 +1,7 @@
 import {
   createSeedData, createStarterSubject, DEFAULT_AI_STYLE, oldProficiencyLines, starterGraded, starterListsFor,
 } from './seed';
+import { capWords } from './text';
 import type { AppData, ByStudent, CommentList, Level, Pronouns, SectionKind, Status, Student, Subject } from './types';
 
 export const STORAGE_KEY = 'report-card-helper:data';
@@ -61,7 +62,8 @@ export function parseData(json: string): AppData {
     !isArray(d.students) ||
     typeof d.comments !== 'object' ||
     d.comments === null ||
-    typeof d.settings?.charLimit !== 'number'
+    typeof d.settings !== 'object' ||
+    d.settings === null
   ) {
     throw new Error('Saved data is not in the expected format.');
   }
@@ -86,10 +88,12 @@ export function parseData(json: string): AppData {
   if (version < 5) data = upgradeProficiency(data);
   // Curriculum links were removed from subjects. Drop any saved ones.
   const subjects = data.subjects.map(({ links: _links, ...s }: AppData['subjects'][number] & { links?: unknown }) => s);
-  return { ...data, subjects, version: CURRENT_VERSION };
+  // Version 8 removed the character limit setting.
+  const { charLimit: _charLimit, ...settings } = data.settings as AppData['settings'] & { charLimit?: unknown };
+  return { ...data, subjects, settings, version: CURRENT_VERSION };
 }
 
-const CURRENT_VERSION = 7;
+const CURRENT_VERSION = 8;
 const LEVEL_IN_TEXT = /\bis (Emerging|Developing|Proficient|Extending) in\b/g;
 
 const sameLines = (a: string[], b: string[]) => a.length === b.length && b.every((line) => a.includes(line));
@@ -237,7 +241,8 @@ export function getComment(d: AppData, studentId: string, subjectId: string): st
   return d.comments[studentId]?.[subjectId] ?? '';
 }
 
-export function setComment(d: AppData, studentId: string, subjectId: string, text: string): AppData {
+export function setComment(d: AppData, studentId: string, subjectId: string, raw: string): AppData {
+  const text = capWords(raw);
   if (getComment(d, studentId, subjectId) === text) return d;
   const next = { ...d, comments: { ...d.comments, [studentId]: { ...d.comments[studentId], [subjectId]: text } } };
   // A changed comment needs copying again, so it is no longer done.
@@ -338,9 +343,6 @@ export function removeItem(d: AppData, listId: string, itemId: string): AppData 
 
 // ---------- Settings ----------
 
-export function setCharLimit(d: AppData, charLimit: number): AppData {
-  return { ...d, settings: { ...d.settings, charLimit } };
-}
 
 export function setAiStyle(d: AppData, aiStyle: string): AppData {
   return { ...d, settings: { ...d.settings, aiStyle } };

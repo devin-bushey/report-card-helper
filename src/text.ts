@@ -2,6 +2,19 @@ import type { Pronouns } from './types';
 
 const NAME_TOKEN = /\{name\}/gi;
 
+/** Hidden cap on comment length, so a huge paste can't bloat the saved data. */
+export const MAX_COMMENT_WORDS = 5000;
+
+export const countWords = (text: string) => text.match(/\S+/g)?.length ?? 0;
+
+/** Cuts the text after MAX_COMMENT_WORDS words. */
+export function capWords(text: string): string {
+  const words = [...text.matchAll(/\S+/g)];
+  if (words.length <= MAX_COMMENT_WORDS) return text;
+  const last = words[MAX_COMMENT_WORDS - 1];
+  return text.slice(0, last.index + last[0].length);
+}
+
 /** Placeholder sent to the AI in place of the student's name. */
 export const STUDENT_PLACEHOLDER = '[Student]';
 

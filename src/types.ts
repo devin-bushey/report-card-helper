@@ -63,7 +63,7 @@ export interface PastTerm {
 }
 
 export interface AppData {
-  version: 7;
+  version: 8;
   subjects: Subject[];
   lists: CommentList[];
   students: Student[];
@@ -74,7 +74,6 @@ export interface AppData {
   /** Newest first. */
   pastTerms: PastTerm[];
   settings: {
-    charLimit: number;
     /** Teacher's tone notes, added to every AI request. */
     aiStyle: string;
   };

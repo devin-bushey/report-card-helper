@@ -6,7 +6,7 @@ import type { Pronouns } from './types';
 /** Keep in sync with netlify/functions/ai.mts. */
 export const MAX_STYLE_CHARS = 1000;
 export const MAX_NOTE_CHARS = 500;
-const MAX_INPUT_CHARS = 16000;
+const MAX_INPUT_CHARS = 40000;
 const MAX_MESSAGES = 10;
 
 /** One-click tones for Polish. Keep the ids in sync with TONES in the function. */
@@ -62,7 +62,7 @@ function mapStrings<T>(value: T, f: (s: string) => string): T {
 async function askAi<T>(
   action: 'polish' | 'shorten' | 'chat',
   { studentName, pronouns, style }: Student,
-  options: { charLimit?: number; tone?: Tone },
+  options: { tone?: Tone },
   texts: Record<string, unknown>,
 ): Promise<T> {
   const token = await accessToken();
@@ -91,14 +91,13 @@ async function askAi<T>(
 
 interface CommentRequest extends Student {
   comment: string;
-  charLimit: number;
   /** One-off request for this comment, e.g. "mention her reading". */
   note?: string;
 }
 
 /** Sentence-by-sentence suggestions. Drops any that don't match the comment as it is now. */
-export async function polishSuggestions({ comment, charLimit, note = '', tone, ...student }: CommentRequest & { tone?: Tone }): Promise<Edit[]> {
-  const { edits } = await askAi<{ edits?: Edit[] }>('polish', student, { charLimit, tone }, { text: comment, note });
+export async function polishSuggestions({ comment, note = '', tone, ...student }: CommentRequest & { tone?: Tone }): Promise<Edit[]> {
+  const { edits } = await askAi<{ edits?: Edit[] }>('polish', student, { tone }, { text: comment, note });
   return matchingEdits(comment, edits);
 }
 
@@ -119,8 +118,8 @@ function matchingEdits(comment: string, edits: Edit[] | undefined): Edit[] {
   return result;
 }
 
-export async function shortenComment({ comment, charLimit, note = '', ...student }: CommentRequest): Promise<string> {
-  const { text } = await askAi<{ text?: string }>('shorten', student, { charLimit }, { text: comment, note });
+export async function shortenComment({ comment, note = '', ...student }: CommentRequest): Promise<string> {
+  const { text } = await askAi<{ text?: string }>('shorten', student, {}, { text: comment, note });
   if (!text) throw new Error('The AI did not send back a comment. Please try again.');
   return text;
 }

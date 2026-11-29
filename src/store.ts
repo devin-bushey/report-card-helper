@@ -85,7 +85,8 @@ export function parseData(json: string): AppData {
     subjects: data.subjects.map((s) => (typeof s.graded === 'boolean' ? s : { ...s, graded: starterGraded(s.name) ?? true })),
     levels: data.levels ?? {},
     // Version 6 added done flags. Older comments start as Started, never Done.
-    done: data.done ?? {},
+    // Version 9 keeps the comment text from when it was marked done instead of true.
+    done: upgradeDone(data.done ?? {}, data.comments),
     // Version 7 added section types. Older sections keep working as plain sentences.
     lists: data.lists.map((l) => (l.kind ? l : { ...l, kind: 'sentences' as const, intro: [] })),
     pastTerms: data.pastTerms ?? [],
@@ -98,7 +99,19 @@ export function parseData(json: string): AppData {
   return { ...data, subjects, settings, version: CURRENT_VERSION };
 }
 
-const CURRENT_VERSION = 8;
+const CURRENT_VERSION = 9;
+
+/** Turns old true flags into the current comment text, so nothing shows as changed. */
+function upgradeDone(done: ByStudent<string | boolean>, comments: ByStudent<string>): ByStudent<string> {
+  const out: ByStudent<string> = {};
+  for (const [studentId, bySubject] of Object.entries(done)) {
+    for (const [subjectId, v] of Object.entries(bySubject)) {
+      if (typeof v === 'string') (out[studentId] ??= {})[subjectId] = v;
+      else if (v === true) (out[studentId] ??= {})[subjectId] = comments[studentId]?.[subjectId] ?? '';
+    }
+  }
+  return out;
+}
 const LEVEL_IN_TEXT = /\bis (Emerging|Developing|Proficient|Extending) in\b/g;
 
 const sameLines = (a: string[], b: string[]) => a.length === b.length && b.every((line) => a.includes(line));
@@ -250,18 +263,26 @@ export function setComment(d: AppData, studentId: string, subjectId: string, raw
   const text = capWords(raw);
   if (getComment(d, studentId, subjectId) === text) return d;
   const next = { ...d, comments: { ...d.comments, [studentId]: { ...d.comments[studentId], [subjectId]: text } } };
-  // A changed comment needs copying again, so it is no longer done.
-  return setDone(next, studentId, subjectId, false);
+  // A done comment stays done when edited (the editor says it changed), unless it was cleared.
+  return text.trim() ? next : setDone(next, studentId, subjectId, false);
 }
 
 export function isMarkedDone(d: AppData, studentId: string, subjectId: string): boolean {
-  return d.done[studentId]?.[subjectId] === true;
+  return typeof d.done[studentId]?.[subjectId] === 'string';
 }
 
+/** Done, but edited since, so the copy in the report card may be out of date. */
+export function isChangedSinceDone(d: AppData, studentId: string, subjectId: string): boolean {
+  const doneText = d.done[studentId]?.[subjectId];
+  return typeof doneText === 'string' && doneText !== getComment(d, studentId, subjectId);
+}
+
+/** Marking done again saves the current text, which clears the changed note. */
 export function setDone(d: AppData, studentId: string, subjectId: string, done: boolean): AppData {
-  if (isMarkedDone(d, studentId, subjectId) === done) return d;
+  const text = getComment(d, studentId, subjectId);
+  if (done ? d.done[studentId]?.[subjectId] === text : !isMarkedDone(d, studentId, subjectId)) return d;
   const { [subjectId]: _old, ...rest } = d.done[studentId] ?? {};
-  return { ...d, done: { ...d.done, [studentId]: done ? { ...rest, [subjectId]: true } : rest } };
+  return { ...d, done: { ...d.done, [studentId]: done ? { ...rest, [subjectId]: text } : rest } };
 }
 
 /** Done when the teacher marks it done (or copies it). Anything written counts as started. */

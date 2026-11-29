@@ -155,6 +155,15 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 }
 .status-started { border-color: var(--warn); background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); }
 .status-done { background: var(--accent); border-color: var(--accent); }
+/* Done, but edited since: amber ring. */
+.status-changed { border-color: var(--warn); border-width: 2.5px; }
+/* The dot sits over the name button's left edge, and is its own button. */
+.student-row { position: relative; }
+.student-row .student { padding-left: 34px; }
+.student-row > .status { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); padding: 0; }
+.student-row > span.status { pointer-events: none; }
+.student-row > button.status { cursor: pointer; }
+.student-row > button.status:hover { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 .students-progress { margin: 0 0 8px; color: var(--muted); }
 .students-progress strong { color: var(--accent); }
 .level-code { margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; color: var(--accent); }
@@ -181,12 +190,16 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 
 .foot-left { display: flex; align-items: center; gap: 10px; }
 .done-toggle {
-  border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 3px 11px;
-  font-size: 13px; color: var(--muted); cursor: pointer;
+  border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 6px 12px;
+  font: inherit; color: var(--text); cursor: pointer; white-space: nowrap;
 }
 .done-toggle:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .done-toggle:disabled { opacity: 0.45; cursor: default; }
 .done-toggle-on, .done-toggle-on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
+.changed-note {
+  margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-radius: 8px; background: #fdf3e1; color: #7a5410;
+}
 
 
 .toast-wrap { position: fixed; left: 0; right: 0; bottom: 20px; display: flex; justify-content: center; pointer-events: none; z-index: 10; }
@@ -413,7 +426,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
   .ai-row-label { padding-top: 0; }
   /* Count on one line, buttons on the next, with Copy & next on the right. */
   .editor-foot .actions { width: 100%; }
-  .editor-foot .btn { padding: 5px 10px; }
+  .editor-foot .btn, .editor-foot .done-toggle { padding: 5px 10px; }
   .editor-foot .btn-primary { margin-left: auto; }
 }
 

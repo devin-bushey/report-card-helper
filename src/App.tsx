@@ -8,8 +8,8 @@ import SignInPage from './components/SignInPage';
 import StudentList from './components/StudentList';
 import SubjectTabs from './components/SubjectTabs';
 import {
-  STORAGE_KEY, forgetOldPasscode, getComment, hasSeenWelcome, markWelcomeSeen, getLevel, getStatus, loadData,
-  parseData, requestPersistentStorage, saveBankLine, saveData, setComment, setDone, setLevel,
+  STORAGE_KEY, forgetOldPasscode, getComment, hasSeenWelcome, markWelcomeSeen, getLevel, getStatus, isChangedSinceDone,
+  loadData, parseData, requestPersistentStorage, saveBankLine, saveData, setComment, setDone, setLevel,
 } from './store';
 import { useCloudSync, type SyncStatus } from './useCloudSync';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
@@ -149,8 +149,13 @@ export default function App() {
       notify("Copy didn't work. Click in the box, select all, then copy.", true);
       return;
     }
-    if (!subject) return;
     // Copying into the report card means this comment is finished.
+    markDone(thenNext, true);
+  };
+
+  /** Marks the current comment done, optionally moves to the next unfinished student, and says so. */
+  const markDone = (thenNext: boolean, copied = false) => {
+    if (!student || !subject) return;
     const after = setDone(data, student.id, subject.id, true);
     update(() => after);
     const to = thenNext ? nextUnfinished(after) : undefined;
@@ -158,14 +163,15 @@ export default function App() {
 
     const classDone = doneIn(after, subject) === after.students.length;
     const allDone = after.subjects.every((s) => doneIn(after, s) === after.students.length);
-    if (allDone) notify('🎉 Every comment is done. Great work!');
-    else if (classDone) notify(`🎉 ${subject.name} is done for the whole class!`);
-    else if (to) notify(`Copied ${student.name}. Now on ${to.name}.`);
-    else notify(`Copied ${student.name}'s comment.`);
+    const wasDone = doneIn(data, subject) === data.students.length;
+    if (allDone && !wasDone) notify('🎉 Every comment is done. Great work!');
+    else if (classDone && !wasDone) notify(`🎉 ${subject.name} is done for the whole class!`);
+    else if (to) notify(`${copied ? 'Copied' : 'Done with'} ${student.name}. Now on ${to.name}.`);
+    else if (copied) notify(`Copied ${student.name}'s comment.`);
   };
 
   // Write view shortcuts: Alt+Up/Down changes student, Alt+Left/Right changes subject,
-  // Ctrl/Cmd+Enter copies and moves on.
+  // Ctrl/Cmd+Enter copies and moves on, Alt+Enter marks done and moves on.
   useEffect(() => {
     if (view !== 'write') return;
     const onKey = (e: KeyboardEvent) => {
@@ -188,6 +194,10 @@ export default function App() {
       } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey) {
         e.preventDefault();
         void copyComment(true).then(() => inBox && focusCommentBox());
+      } else if (e.key === 'Enter' && e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        markDone(true);
+        if (inBox) focusCommentBox();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -281,6 +291,8 @@ export default function App() {
                 onSelect={setSelectedStudentId}
                 update={update}
                 status={(id) => getStatus(data, id, subject)}
+                changed={(id) => isChangedSinceDone(data, id, subject.id)}
+                onDoneChange={(id, done) => update((d) => setDone(d, id, subject.id, done))}
                 doneCount={doneCount(subject)}
                 levelCode={(id) => (subject.graded ? findLevel(getLevel(data, id, subject.id))?.code : undefined)}
               >
@@ -299,7 +311,9 @@ export default function App() {
                   onSaveToBank={(listId, text) => update((d) => saveBankLine(d, subject.id, listId, text))}
                   onChange={setCurrentComment}
                   status={getStatus(data, student.id, subject)}
+                  changed={isChangedSinceDone(data, student.id, subject.id)}
                   onDoneChange={(done) => update((d) => setDone(d, student.id, subject.id, done))}
+                  onDoneNext={upNext ? () => markDone(true) : undefined}
                   onLevelChange={(level) => update((d) => setLevel(d, student.id, subject.id, level))}
                   onCopy={() => copyComment(false)}
                   onCopyNext={upNext ? () => copyComment(true) : undefined}

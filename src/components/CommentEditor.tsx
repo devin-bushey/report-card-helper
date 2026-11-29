@@ -22,6 +22,8 @@ interface Props {
   comment: string;
   level: Level | undefined;
   status: Status;
+  /** Done, but edited since. */
+  changed: boolean;
   /** Opens Settings, where the teacher signs in. */
   onSignIn: () => void;
   aiStyle: string;
@@ -31,6 +33,8 @@ interface Props {
   onChange: (text: string) => void;
   onLevelChange: (level: Level | undefined) => void;
   onDoneChange: (done: boolean) => void;
+  /** Marks done and goes to the next unfinished student. Missing when everyone else is done. */
+  onDoneNext?: () => void;
   onCopy: () => void;
   onCopyNext?: () => void;
   onPrev?: () => void;
@@ -38,8 +42,8 @@ interface Props {
 }
 
 export default function CommentEditor({
-  student, subject, comment, level, status, onSignIn, aiStyle, lists, onSaveToBank,
-  onChange, onLevelChange, onDoneChange, onCopy, onCopyNext, onPrev, onNext,
+  student, subject, comment, level, status, changed, onSignIn, aiStyle, lists, onSaveToBank,
+  onChange, onLevelChange, onDoneChange, onDoneNext, onCopy, onCopyNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<'polish' | 'shorten' | null>(null);
   /** Which tone chip is running, to show it busy. */
@@ -234,17 +238,17 @@ export default function CommentEditor({
         aria-label={`${subject.name} comment for ${student.name}`}
       />
 
+      {changed && (
+        <p className="changed-note small" role="status">
+          <span>Changed since you marked it done. Copy it again if it's already in the report card.</span>
+          <button type="button" className="btn btn-quiet btn-small" onClick={() => onDoneChange(true)}>
+            OK
+          </button>
+        </p>
+      )}
+
       <div className="editor-foot">
         <div className="foot-left">
-          <button
-            type="button"
-            className={`done-toggle ${done ? 'done-toggle-on' : ''}`}
-            onClick={() => onDoneChange(!done)}
-            aria-pressed={done}
-            title={done ? 'Click to mark as not done' : 'Copying also marks it done'}
-          >
-            {done ? '✓ Done' : 'Mark done'}
-          </button>
           <button
             type="button"
             className="btn btn-quiet btn-small"
@@ -261,6 +265,20 @@ export default function CommentEditor({
           {canUndo && (
             <button type="button" className="btn btn-quiet" onClick={undoAi} title="Go back to before the AI changes">
               Undo
+            </button>
+          )}
+          <button
+            type="button"
+            className={`done-toggle ${done ? 'done-toggle-on' : ''}`}
+            onClick={() => onDoneChange(!done)}
+            aria-pressed={done}
+            title={done ? 'Click to mark as not done' : 'Copying also marks it done'}
+          >
+            {done ? '✓ Done' : 'Mark done'}
+          </button>
+          {!done && onDoneNext && (
+            <button type="button" className="btn" onClick={onDoneNext} title={`Mark done without copying, then go to the next student (${ALT}+Enter)`}>
+              Done &amp; next →
             </button>
           )}
           <button type="button" className={`btn ${onCopyNext ? '' : 'btn-primary'}`} onClick={onCopy} disabled={empty}>

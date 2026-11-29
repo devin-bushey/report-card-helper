@@ -11,13 +11,18 @@ interface Props {
   onSelect: (id: string) => void;
   update: (fn: (d: AppData) => AppData) => void;
   status: (studentId: string) => Status;
+  /** Done, but edited since. */
+  changed: (studentId: string) => boolean;
+  onDoneChange: (studentId: string, done: boolean) => void;
   doneCount: number;
   /** Short level code for this subject, e.g. "PRF". */
   levelCode: (studentId: string) => string | undefined;
   children?: ReactNode;
 }
 
-export default function StudentList({ students, selectedId, onSelect, update, status, doneCount, levelCode, children }: Props) {
+export default function StudentList({
+  students, selectedId, onSelect, update, status, changed, onDoneChange, doneCount, levelCode, children,
+}: Props) {
   return (
     <section className={`panel students ${students.length > 0 ? 'has-students' : ''}`} aria-label="Students">
       <h2 className="panel-title">Students</h2>
@@ -30,7 +35,7 @@ export default function StudentList({ students, selectedId, onSelect, update, st
             const code = levelCode(s.id);
             return (
               <option key={s.id} value={s.id}>
-                {`${STATUS_MARK[status(s.id)]} ${s.name}${code ? ` · ${code}` : ''}`}
+                {`${STATUS_MARK[status(s.id)]} ${s.name}${code ? ` · ${code}` : ''}${changed(s.id) ? ' (changed)' : ''}`}
               </option>
             );
           })}
@@ -46,19 +51,33 @@ export default function StudentList({ students, selectedId, onSelect, update, st
       <ul className="student-list">
         {students.map((s) => {
           const st = status(s.id);
+          const edited = changed(s.id);
+          const label = edited ? 'Done, changed since' : STATUS_LABEL[st];
           return (
-            <li key={s.id}>
+            <li key={s.id} className="student-row">
               <button
                 type="button"
                 className={`student ${s.id === selectedId ? 'student-active' : ''}`}
                 onClick={() => onSelect(s.id)}
               >
-                <span className={`status status-${st}`} title={STATUS_LABEL[st]} aria-label={STATUS_LABEL[st]}>
-                  {st === 'done' ? '✓' : ''}
-                </span>
                 {s.name}
                 <span className="level-code">{levelCode(s.id)}</span>
               </button>
+              {/* Click the dot to tick a student off. Nothing to tick until something is written. */}
+              {st === 'empty' ? (
+                <span className="status status-empty" title={label} aria-label={label} />
+              ) : (
+                <button
+                  type="button"
+                  className={`status status-${st} ${edited ? 'status-changed' : ''}`}
+                  onClick={() => onDoneChange(s.id, st !== 'done')}
+                  aria-pressed={st === 'done'}
+                  aria-label={`${s.name}: ${label}. Mark ${st === 'done' ? 'not done' : 'done'}`}
+                  title={`${label}. Click to mark ${st === 'done' ? 'not done' : 'done'}`}
+                >
+                  {st === 'done' ? '✓' : ''}
+                </button>
+              )}
             </li>
           );
         })}

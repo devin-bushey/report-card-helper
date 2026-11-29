@@ -55,7 +55,8 @@ export default function Welcome({ onClose }: Props) {
       </ol>
 
       <p className="small muted">
-        Shortcuts: <kbd>{CMD}</kbd> <kbd>Enter</kbd> copy and next · <kbd>{ALT}</kbd> <kbd>↑</kbd> <kbd>↓</kbd> change
+        Shortcuts: <kbd>{CMD}</kbd> <kbd>Enter</kbd> copy and next · <kbd>{ALT}</kbd> <kbd>Enter</kbd> done and next ·{' '}
+        <kbd>{ALT}</kbd> <kbd>↑</kbd> <kbd>↓</kbd> change
         student · <kbd>{ALT}</kbd> <kbd>←</kbd> <kbd>→</kbd> change subject.
       </p>
       <p className="small muted">

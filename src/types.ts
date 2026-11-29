@@ -63,14 +63,17 @@ export interface PastTerm {
 }
 
 export interface AppData {
-  version: 8;
+  version: 9;
   subjects: Subject[];
   lists: CommentList[];
   students: Student[];
   comments: ByStudent<string>;
   levels: ByStudent<Level>;
-  /** Marked done by the teacher, or by copying. Editing the comment clears it. */
-  done: ByStudent<boolean>;
+  /**
+   * The comment as it was when marked done, by the teacher or by copying. Present means done.
+   * Editing keeps it done, and the difference shows the comment changed since.
+   */
+  done: ByStudent<string>;
   /** Newest first. */
   pastTerms: PastTerm[];
   settings: {

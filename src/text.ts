@@ -127,3 +127,51 @@ export function toggleList(text: string, start: number, end: number): { text: st
       : lines.map((l) => (!l.trim() ? l : allItems ? stripBullet(l) : isBullet(l) ? l : BULLET + l.trimStart())).join('\n');
   return { text: text.slice(0, lineStart) + block + text.slice(lineEnd), start: lineStart, end: lineStart + block.length };
 }
+
+/** Replaces the first copy of `from`. Returns null when it isn't there, e.g. after the teacher retyped it. */
+export function replaceOnce(comment: string, from: string, to: string): string | null {
+  const i = comment.indexOf(from);
+  if (i < 0 || !from) return null;
+  if (!to) return removeAt(comment, i, from.length);
+  return comment.slice(0, i) + to + comment.slice(i + from.length);
+}
+
+export interface DiffPart {
+  text: string;
+  kind: 'same' | 'del' | 'add';
+}
+
+/** Word-by-word changes from `a` to `b`, for showing what a suggestion changes. */
+export function wordDiff(a: string, b: string): DiffPart[] {
+  // Each word keeps the spaces after it. Words are compared without them.
+  const split = (s: string) => s.match(/\S+\s*/g) ?? [];
+  const x = split(a);
+  const y = split(b);
+  const same = (i: number, j: number) => x[i].trim() === y[j].trim();
+  // lcs[i][j]: how many words x from i and y from j have in common, in order.
+  const lcs = Array.from({ length: x.length + 1 }, () => new Array<number>(y.length + 1).fill(0));
+  for (let i = x.length - 1; i >= 0; i--) {
+    for (let j = y.length - 1; j >= 0; j--) {
+      lcs[i][j] = same(i, j) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  const parts: DiffPart[] = [];
+  const push = (text: string, kind: DiffPart['kind']) => {
+    const last = parts[parts.length - 1];
+    if (last?.kind === kind) last.text += text;
+    else parts.push({ text, kind });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < x.length && j < y.length) {
+    if (same(i, j)) {
+      push(y[j], 'same');
+      i++;
+      j++;
+    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) push(x[i++], 'del');
+    else push(y[j++], 'add');
+  }
+  while (i < x.length) push(x[i++], 'del');
+  while (j < y.length) push(y[j++], 'add');
+  return parts;
+}

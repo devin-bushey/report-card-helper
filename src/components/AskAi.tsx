@@ -1,0 +1,215 @@
+import { useEffect, useRef, useState } from 'react';
+import { askChat, NotSignedInError, type ChatMessage } from '../ai';
+import { isUsed, replaceOnce } from '../text';
+import type { Pronouns } from '../types';
+import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
+
+const MAX_QUESTION_CHARS = 1000;
+
+interface Props {
+  studentName: string;
+  pronouns: Pronouns;
+  subjectName: string;
+  /** e.g. "Developing", or blank. */
+  levelLabel: string;
+  comment: string;
+  aiStyle: string;
+  charLimit: number;
+  /** Adds a sentence to the end of the comment. */
+  onAdd: (sentence: string) => void;
+  /** Uses AI-changed text for the whole comment, so Undo can bring the old one back. */
+  onUseAiText: (text: string) => void;
+  /** Selects text in the comment box. */
+  onFind: (text: string) => void;
+  /** Goes up by one each time the teacher clicks Undo. */
+  undoCount: number;
+  onSignIn: () => void;
+}
+
+/**
+ * A short chat for ideas and wording. It never changes the comment by itself: sentences it suggests
+ * are added only when the teacher clicks them. It clears when the student or subject changes.
+ */
+export default function AskAi({
+  studentName, pronouns, subjectName, levelLabel, comment, aiStyle, charLimit, onAdd, onUseAiText, onFind, undoCount, onSignIn,
+}: Props) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [needSignIn, setNeedSignIn] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [messages.length, busy]);
+
+  // After Undo, changes that were used can be used again.
+  useEffect(() => {
+    if (undoCount === 0) return;
+    setMessages((list) => list.map((m) => (m.edits ? { ...m, edits: m.edits.map((e) => (e.status === 'accepted' ? { ...e, status: 'pending' } : e)) } : m)));
+  }, [undoCount]);
+
+  const setEditStatus = (index: number, ids: number[], status: Suggestion['status']) =>
+    setMessages((list) =>
+      list.map((m, i) => (i === index && m.edits ? { ...m, edits: m.edits.map((e) => (ids.includes(e.id) ? { ...e, status } : e)) } : m)),
+    );
+
+  const acceptEdit = (index: number, id: number) => {
+    const e = messages[index].edits?.find((x) => x.id === id);
+    const next = e && replaceOnce(comment, e.from, e.to);
+    if (next == null) return;
+    onUseAiText(next);
+    setEditStatus(index, [id], 'accepted');
+  };
+
+  const acceptAll = (index: number) => {
+    const { text, used } = applyAll(comment, messages[index].edits ?? []);
+    if (!used.length) return;
+    onUseAiText(text);
+    setEditStatus(index, used, 'accepted');
+  };
+
+  const at = levelLabel ? ` at the ${levelLabel} level` : '';
+  const quick = [
+    { label: 'Next steps', text: `Give me 3 next-step ideas for ${subjectName}${at}.` },
+    { label: 'Strengths', text: `Write 3 strength sentences for ${subjectName}${at}.` },
+    { label: 'Help at home', text: `Suggest 3 ways the family can support ${studentName} with ${subjectName} at home.` },
+    ...(comment.trim()
+      ? [
+          { label: "What's missing?", text: `What is missing from my comment? Check it has strengths, next steps and how ${studentName} will be supported.` },
+          { label: 'Clear for parents?', text: 'Is my comment clear for parents? Point out anything confusing or vague.' },
+        ]
+      : []),
+  ];
+
+  const send = async (text: string) => {
+    const question = text.trim();
+    if (!question || busy) return;
+    const next: ChatMessage[] = [...messages, { role: 'user', text: question }];
+    setMessages(next);
+    setInput('');
+    setError(null);
+    setNeedSignIn(null);
+    setBusy(true);
+    try {
+      const { reply, sentences, edits } = await askChat({
+        messages: next,
+        comment,
+        subject: subjectName,
+        level: levelLabel,
+        studentName,
+        pronouns,
+        style: aiStyle,
+      });
+      setMessages([...next, { role: 'assistant', text: reply, sentences, edits: edits.map((e, id) => ({ ...e, id, status: 'pending' })) }]);
+    } catch (err) {
+      // Put the question back so it can be sent again.
+      setMessages(messages);
+      setInput(question);
+      if (err instanceof NotSignedInError) setNeedSignIn(err.message);
+      else setError(err instanceof Error ? err.message : 'The AI request failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="ask-ai">
+      {messages.length > 0 && (
+        <div className="chat">
+          {messages.map((m, i) =>
+            m.role === 'user' ? (
+              <p key={i} className="chat-user">{m.text}</p>
+            ) : (
+              <div key={i} className="chat-ai">
+                {m.text && <p className="chat-reply">{m.text}</p>}
+                {m.edits && m.edits.length > 0 && (
+                  <AiSuggestions
+                    suggestions={m.edits}
+                    label=""
+                    comment={comment}
+                    charLimit={charLimit}
+                    onFind={onFind}
+                    onAccept={(id) => acceptEdit(i, id)}
+                    onReject={(id) => setEditStatus(i, [id], 'rejected')}
+                    onAcceptAll={() => acceptAll(i)}
+                    onClose={() => setEditStatus(i, m.edits!.map((e) => e.id), 'rejected')}
+                  />
+                )}
+                {m.sentences?.map((s) => {
+                  const used = isUsed(comment, s);
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      className={`bank-item ${used ? 'bank-item-used' : ''}`}
+                      onClick={() => onAdd(s)}
+                      disabled={used}
+                      title={used ? 'Already in the comment' : 'Add to the end of the comment'}
+                    >
+                      <span className="bank-item-icon">{used ? '✓' : '+'}</span>
+                      <span>{s}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ),
+          )}
+          {busy && <p className="muted small">Thinking…</p>}
+          <div ref={endRef} />
+        </div>
+      )}
+
+      {needSignIn && (
+        <div className="prompt-card">
+          <p className="small">{needSignIn}</p>
+          <div className="inline-row">
+            <button type="button" className="btn btn-primary" onClick={onSignIn}>
+              Sign in
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p className="error small">{error}</p>}
+
+      <form
+        className="inline-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(input);
+        }}
+      >
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          maxLength={MAX_QUESTION_CHARS}
+          placeholder={busy && messages.length === 0 ? 'Thinking…' : 'Ask for ideas or changes, e.g. how can I improve the formatting?'}
+          aria-label="Ask the AI"
+        />
+        <button type="submit" className="btn btn-small" disabled={busy || !input.trim()}>
+          Send
+        </button>
+      </form>
+
+      <div className="ai-tools">
+        <div className="chips" role="group" aria-label="Quick questions">
+          {quick.map((q) => (
+            <button key={q.label} type="button" className="chip chip-quiet" onClick={() => send(q.text)} disabled={busy} title={q.text}>
+              {q.label}
+            </button>
+          ))}
+        </div>
+        {messages.length > 0 && (
+          <button type="button" className="link small ai-clear" onClick={() => setMessages([])} disabled={busy}>
+            Clear chat
+          </button>
+        )}
+      </div>
+
+      {input.trim() && (
+        <p className="muted small ask-ai-note">{studentName}'s name is hidden from the AI; other names you type are not.</p>
+      )}
+    </div>
+  );
+}

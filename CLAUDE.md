@@ -11,10 +11,11 @@ Keep it simple. Invited teachers sign in; each has their own data. Access reques
 - `src/text.ts`: `{name}` filling, adding/removing lines, name anonymizing for the AI.
 - `src/seed.ts`: default subjects and starter comment lines.
 - `src/supabase.ts`: Supabase client and sign-in. `src/cloud.ts`: load/save the cloud row with a `rev` check. `src/useCloudSync.ts`: keeps localStorage and the cloud in step, and handles conflicts.
-- `netlify/functions/ai.mts`: OpenAI call for Polish and Shorten. Checks the Supabase session. Fixed rules live in its `SYSTEM` prompt. Tone lives in the teacher's editable style notes (default: `DEFAULT_AI_STYLE` in `src/seed.ts`), added after the rules.
+- `netlify/functions/ai.mts`: OpenAI calls. Checks the Supabase session. Actions: `polish` (sentence edits as JSON, optional one-click tone), `shorten` (whole comment) and `chat` (Ask AI ideas, never edits the comment). Fixed rules live in `EDIT_SYSTEM` and `CHAT_SYSTEM`. Tone lives in the teacher's editable style notes (default: `DEFAULT_AI_STYLE` in `src/seed.ts`), added after the rules.
+- `src/components/AiSuggestions.tsx`: Polish suggestion cards (accept or reject each). `src/components/AskAi.tsx`: the Ask AI chat under the editor.
 
 ## Rules
 - Don't write or run tests. Check changes with `npm run build` and by trying them in the app.
-- Student names must never be sent to the AI. Always go through `askAi` in `src/ai.ts`, which anonymizes.
+- Student names must never be sent to the AI. Always call the AI through `src/ai.ts`: its `askAi` hides the name in every string it sends.
 - If `AppData` changes shape, bump `version` and migrate old data in `parseData`. Teachers have real data saved, in localStorage and in Supabase.
 - Comments are English, Canadian spelling.

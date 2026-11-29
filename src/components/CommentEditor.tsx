@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { askAi, MAX_NOTE_CHARS, NotSignedInError, type AiAction } from '../ai';
-import { continueList, toggleList } from '../text';
-import { LEVELS, type Level, type Status, type Student, type Subject } from '../types';
+import { MAX_NOTE_CHARS, NotSignedInError, polishSuggestions, shortenComment, TONES, type Tone } from '../ai';
+import { appendLine, continueList, replaceOnce, toggleList } from '../text';
+import { findLevel, LEVELS, type Level, type Status, type Student, type Subject } from '../types';
+import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
+import AskAi from './AskAi';
 
 export const COMMENT_BOX_ID = 'comment-box';
 
@@ -33,10 +35,17 @@ export default function CommentEditor({
   student, subject, comment, level, status, charLimit, onSignIn, aiStyle,
   onChange, onLevelChange, onDoneChange, onCopy, onCopyNext, onPrev, onNext,
 }: Props) {
-  const [aiBusy, setAiBusy] = useState<AiAction | null>(null);
+  const [aiBusy, setAiBusy] = useState<'polish' | 'shorten' | null>(null);
+  /** Which tone chip is running, to show it busy. */
+  const [busyTone, setBusyTone] = useState<Tone | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [suggestionsLabel, setSuggestionsLabel] = useState('');
+  const [shortened, setShortened] = useState<string | null>(null);
+  /** The comment before the first AI change was used. Undo goes back here. */
   const [undoText, setUndoText] = useState<string | null>(null);
+  const [undoCount, setUndoCount] = useState(0);
+  const [customOpen, setCustomOpen] = useState(false);
   const [aiNote, setAiNote] = useState('');
 
   const length = comment.trim().length;
@@ -46,37 +55,70 @@ export default function CommentEditor({
 
   const [needSignIn, setNeedSignIn] = useState<string | null>(null);
 
-  const runAi = async (action: AiAction) => {
+  const runAi = async (action: 'polish' | 'shorten', tone?: Tone) => {
     setNeedSignIn(null);
     setAiBusy(action);
+    setBusyTone(tone ?? null);
     setAiError(null);
-    setSuggestion(null);
+    setSuggestions(null);
+    setShortened(null);
+    const note = customOpen ? aiNote : '';
+    const request = { comment, studentName: student.name, pronouns: student.pronouns, charLimit, style: aiStyle, note };
     try {
-      const text = await askAi({
-        action,
-        comment,
-        studentName: student.name,
-        pronouns: student.pronouns,
-        charLimit,
-        style: aiStyle,
-        note: aiNote,
-      });
-      setSuggestion(text);
+      if (action === 'shorten') {
+        setShortened(await shortenComment(request));
+      } else {
+        const edits = await polishSuggestions({ ...request, tone });
+        setSuggestions(edits.map((e, id) => ({ ...e, id, status: 'pending' })));
+        setSuggestionsLabel(tone ? TONES.find((t) => t.id === tone)!.label : note.trim() ? 'Your request' : '');
+      }
     } catch (err) {
       if (err instanceof NotSignedInError) setNeedSignIn(err.message);
       else setAiError(err instanceof Error ? err.message : 'The AI request failed.');
     } finally {
       setAiBusy(null);
+      setBusyTone(null);
     }
   };
 
-  const acceptSuggestion = () => {
-    if (suggestion === null) return;
-    setUndoText(comment);
-    onChange(suggestion);
-    setSuggestion(null);
-    // The request was for this one rewrite.
-    setAiNote('');
+  /** Uses AI text, keeping the first "before" so Undo can go all the way back. */
+  const applyAiText = (text: string) => {
+    setUndoText((before) => before ?? comment);
+    onChange(text);
+  };
+
+  const setStatus = (ids: number[], status: Suggestion['status']) =>
+    setSuggestions((list) => list?.map((s) => (ids.includes(s.id) ? { ...s, status } : s)) ?? null);
+
+  const acceptEdit = (id: number) => {
+    const s = suggestions?.find((x) => x.id === id);
+    const next = s && replaceOnce(comment, s.from, s.to);
+    if (next == null) return;
+    applyAiText(next);
+    setStatus([id], 'accepted');
+  };
+
+  const acceptAll = () => {
+    if (!suggestions) return;
+    const { text, used } = applyAll(comment, suggestions);
+    if (!used.length) return;
+    applyAiText(text);
+    setStatus(used, 'accepted');
+  };
+
+  const acceptShortened = () => {
+    if (shortened === null) return;
+    applyAiText(shortened);
+    setShortened(null);
+  };
+
+  /** Selects a sentence in the comment box. */
+  const findInBox = (text: string) => {
+    const box = document.getElementById(COMMENT_BOX_ID) as HTMLTextAreaElement | null;
+    const i = comment.indexOf(text);
+    if (!box || i < 0) return;
+    box.focus();
+    box.setSelectionRange(i, i + text.length);
   };
 
   // Typing edits clear the AI undo, the same as before.
@@ -115,7 +157,21 @@ export default function CommentEditor({
     if (undoText === null) return;
     onChange(undoText);
     setUndoText(null);
+    setUndoCount((n) => n + 1);
+    // The changes that were used can be used again.
+    setSuggestions((list) => list?.map((s) => (s.status === 'accepted' ? { ...s, status: 'pending' } : s)) ?? null);
   };
+
+  // The box grows with the comment, up to a limit set in CSS, so long comments need less scrolling.
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${box.scrollHeight + 2}px`;
+  }, [comment]);
+
+  const levelLabel = subject.graded ? findLevel(level)?.label ?? '' : '';
 
   return (
     <section className="panel editor">
@@ -151,6 +207,7 @@ export default function CommentEditor({
 
       <textarea
         id={COMMENT_BOX_ID}
+        ref={boxRef}
         className="comment-box"
         lang="en-CA"
         spellCheck
@@ -193,16 +250,10 @@ export default function CommentEditor({
         </div>
         <div className="actions">
           {undoText !== null && (
-            <button type="button" className="btn btn-quiet" onClick={undo}>
+            <button type="button" className="btn btn-quiet" onClick={undo} title="Go back to before the AI changes">
               Undo
             </button>
           )}
-          <button type="button" className="btn" onClick={() => runAi('polish')} disabled={empty || aiBusy !== null}>
-            {aiBusy === 'polish' ? 'Polishing…' : '✨ Polish'}
-          </button>
-          <button type="button" className="btn" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null}>
-            {aiBusy === 'shorten' ? 'Shortening…' : 'Shorten'}
-          </button>
           <button type="button" className={`btn ${onCopyNext ? '' : 'btn-primary'}`} onClick={onCopy} disabled={empty}>
             Copy
           </button>
@@ -214,60 +265,141 @@ export default function CommentEditor({
         </div>
       </div>
 
-      <form
-        className="ai-note"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!empty && aiBusy === null) runAi('polish');
-        }}
-      >
-        <input
-          value={aiNote}
-          onChange={(e) => setAiNote(e.target.value)}
-          maxLength={MAX_NOTE_CHARS}
-          placeholder="Optional request for Polish or Shorten, e.g. make it more encouraging"
-          aria-label="Extra request for the AI"
-        />
-        {aiNote.trim() && (
-          <p className="muted small">{student.name}'s name is hidden from the AI, but other names are not.</p>
-        )}
-      </form>
+      <div className="ai-panel">
+        <div className="ai-row">
+          <span className="ai-row-label">Improve</span>
+          <div className="ai-row-body">
+            <div className="ai-tools">
+              <button type="button" className="btn btn-small" onClick={() => runAi('polish')} disabled={empty || aiBusy !== null}>
+                {aiBusy === 'polish' && !busyTone ? 'Polishing…' : '✨ Polish'}
+              </button>
+              <button type="button" className="btn btn-small" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null}>
+                {aiBusy === 'shorten' ? 'Shortening…' : 'Shorten'}
+              </button>
+              <span className="ai-divider" aria-hidden="true" />
+              <div className="chips" role="group" aria-label="Polish with a tone">
+                {TONES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`chip ${busyTone === t.id ? 'chip-active' : ''}`}
+                    onClick={() => runAi('polish', t.id)}
+                    disabled={empty || aiBusy !== null}
+                    title={`Polish so it sounds ${t.label.toLowerCase()}`}
+                  >
+                    {busyTone === t.id ? `${t.label}…` : t.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`chip ${customOpen ? 'chip-active' : ''}`}
+                  onClick={() => setCustomOpen(!customOpen)}
+                  aria-expanded={customOpen}
+                  title="Type your own request for Polish and Shorten"
+                >
+                  Custom…
+                </button>
+              </div>
+            </div>
 
-      {needSignIn && (
-        <div className="prompt-card">
-          <p className="small">{needSignIn} Signing in also saves your work to the cloud.</p>
-          <div className="inline-row">
-            <button type="button" className="btn btn-primary" onClick={onSignIn}>
-              Sign in
-            </button>
-            <button type="button" className="btn btn-quiet" onClick={() => setNeedSignIn(null)}>
-              Cancel
-            </button>
+            {customOpen && (
+              <form
+                className="ai-note"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!empty && aiBusy === null) runAi('polish');
+                }}
+              >
+                <div className="inline-row">
+                  <input
+                    value={aiNote}
+                    onChange={(e) => setAiNote(e.target.value)}
+                    maxLength={MAX_NOTE_CHARS}
+                    placeholder="Your request, e.g. mention the reading goal"
+                    aria-label="Your request for Polish and Shorten"
+                    autoFocus
+                  />
+                  <button type="submit" className="btn btn-small" disabled={empty || aiBusy !== null || !aiNote.trim()}>
+                    Polish
+                  </button>
+                </div>
+                <p className="muted small">Also used by Shorten while open. {student.name}'s name is hidden from the AI; other names are not.</p>
+              </form>
+            )}
+
+            {needSignIn && (
+              <div className="prompt-card">
+                <p className="small">{needSignIn} Signing in also saves your work to the cloud.</p>
+                <div className="inline-row">
+                  <button type="button" className="btn btn-primary" onClick={onSignIn}>
+                    Sign in
+                  </button>
+                  <button type="button" className="btn btn-quiet" onClick={() => setNeedSignIn(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {aiError && <p className="error small">{aiError}</p>}
+
+            {suggestions && (
+              <AiSuggestions
+                suggestions={suggestions}
+                label={suggestionsLabel}
+                comment={comment}
+                charLimit={charLimit}
+                onFind={findInBox}
+                onAccept={acceptEdit}
+                onReject={(id) => setStatus([id], 'rejected')}
+                onAcceptAll={acceptAll}
+                onClose={() => setSuggestions(null)}
+              />
+            )}
+
+            {shortened !== null && (
+              <div className="suggestion">
+                <div className="suggestion-head">
+                  <strong>Shorter version</strong>
+                  <span className={`count ${shortened.length > charLimit ? 'count-over' : ''}`}>
+                    {shortened.length} / {charLimit}
+                  </span>
+                </div>
+                <p className="suggestion-text">{shortened}</p>
+                <div className="actions">
+                  <button type="button" className="btn btn-primary" onClick={acceptShortened}>
+                    ✓ Use this
+                  </button>
+                  <button type="button" className="btn" onClick={() => setShortened(null)}>
+                    ✗ Keep mine
+                  </button>
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
-      )}
 
-      {aiError && <p className="error small">{aiError}</p>}
-
-      {suggestion !== null && (
-        <div className="suggestion">
-          <div className="suggestion-head">
-            <strong>AI suggestion</strong>
-            <span className={`count ${suggestion.length > charLimit ? 'count-over' : ''}`}>
-              {suggestion.length} / {charLimit}
-            </span>
-          </div>
-          <p className="suggestion-text">{suggestion}</p>
-          <div className="actions">
-            <button type="button" className="btn btn-quiet" onClick={() => setSuggestion(null)}>
-              Keep mine
-            </button>
-            <button type="button" className="btn btn-primary" onClick={acceptSuggestion}>
-              Use this
-            </button>
+        <div className="ai-row">
+          <span className="ai-row-label">Ask</span>
+          <div className="ai-row-body">
+            <AskAi
+              studentName={student.name}
+              pronouns={student.pronouns}
+              subjectName={subject.name}
+              levelLabel={levelLabel}
+              comment={comment}
+              aiStyle={aiStyle}
+              charLimit={charLimit}
+              onAdd={(sentence) => edit(appendLine(comment, sentence))}
+              onUseAiText={applyAiText}
+              onFind={findInBox}
+              undoCount={undoCount}
+              onSignIn={onSignIn}
+            />
           </div>
         </div>
-      )}
+      </div>
 
       <p className="muted small shortcuts">
         <kbd>{MOD}</kbd> <kbd>Enter</kbd> copy and go to next · <kbd>{ALT}</kbd> <kbd>↑</kbd> <kbd>↓</kbd> change student · <kbd>{ALT}</kbd> <kbd>←</kbd> <kbd>→</kbd> change subject

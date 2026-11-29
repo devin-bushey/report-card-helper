@@ -1,35 +1,62 @@
 import OpenAI from 'openai';
+import type { ResponseCreateParamsNonStreaming } from 'openai/resources/responses/responses';
 import { createClient } from '@supabase/supabase-js';
 
 export const config = { path: '/api/ai' };
 
 // Override with OPENAI_MODEL in Netlify if needed.
 const DEFAULT_MODEL = 'gpt-6.2-sol';
-const MAX_INPUT_CHARS = 4000;
+// Long enough for a 2000-word comment.
+const MAX_INPUT_CHARS = 16000;
 // Keep in sync with src/ai.ts.
 const MAX_STYLE_CHARS = 1000;
 const MAX_NOTE_CHARS = 500;
+const MAX_MESSAGES = 10;
+const MAX_EDITS = 8;
 const PLACEHOLDER = '[Student]';
 
 const PRONOUNS = { he: 'he/him', she: 'she/her', they: 'they/them' } as const;
 type Pronouns = keyof typeof PRONOUNS;
-type Action = 'polish' | 'shorten';
 
-const SYSTEM = `You edit report card comments written by an elementary teacher in Greater Victoria, British Columbia, Canada. The class is a Grade 2/3 French Immersion class, but all comments are written in English. Parents read these comments.
+/** One-click tones for Polish. Keep the ids in sync with TONES in src/ai.ts. */
+const TONES = {
+  warmer: 'Make it warmer and more personal, as if the teacher is talking to the family.',
+  direct: 'Make it more direct: say each point plainly, with fewer softening words.',
+  encouraging: 'Make it more encouraging, especially how next steps are framed.',
+  simpler: 'Make it simpler: shorter sentences and everyday words.',
+  formal: 'Make it more formal and professional.',
+} as const;
+type Tone = keyof typeof TONES;
+
+const CONTEXT = `You help an elementary teacher in Greater Victoria, British Columbia, Canada with report card comments. The class is a Grade 2/3 French Immersion class, but all comments are written in English. Parents read these comments.`;
+
+const SHARED_RULES = `- The student is written as ${PLACEHOLDER}. Keep ${PLACEHOLDER} exactly as written and never invent a name.
+- Keep BC reporting terms exactly as written: the proficiency levels (Emerging, Developing, Proficient, Extending) and competency names (for example Communication, Thinking, Personal and Social).
+- Keep French words and phrases exactly as written (for example "Je suis fière de toi.").
+- Use Canadian spelling.`;
+
+const EDIT_SYSTEM = `${CONTEXT} You edit the teacher's comments.
 
 Rules:
 - Keep the teacher's meaning. Do not add facts, praise or concerns that are not in the comment or the teacher's request.
-- The student is written as ${PLACEHOLDER}. Keep ${PLACEHOLDER} exactly as written and never invent a name.
-- Keep BC reporting terms exactly as written: the proficiency levels (Emerging, Developing, Proficient, Extending) and competency names (for example Communication, Thinking, Personal and Social).
-- Keep French words and phrases exactly as written (for example "Je suis fière de toi.").
-- Use Canadian spelling.
-- Return only the finished comment as plain text: no quotes, bold, markdown headings or notes. Keep the comment's own
-  layout: lines ending in ":" and bullet lines starting with "•" or "-" stay on their own lines, with the same bullet character.`;
+${SHARED_RULES}`;
+
+const CHAT_SYSTEM = `${CONTEXT} While writing, the teacher asks you for ideas, wording and advice.
+
+Rules:
+- Answer briefly and practically, in plain language. A short list is fine.
+- You do not know the student. Only state facts about the student that the teacher gave you. Wording the teacher can adapt is fine.
+${SHARED_RULES}
+- Put your answer in "reply", as plain text with no markdown. Do not repeat the sentences there.
+- Put up to 4 new sentences ready to add to the comment in "sentences", or none when they would not help. Each one stands alone and uses ${PLACEHOLDER} for the student.
+- When the teacher asks you to change the comment, or a change would clearly help, also put the changes in "edits" so the teacher can use them with one click. Otherwise leave "edits" empty.
+- For each edit, "from" is copied exactly, character for character, from the current comment: a sentence, a line, or a few lines in a row. "to" is the new text, keeping line breaks where they belong (use a blank line between paragraphs). Use "" for "to" to remove the text. "why" says what it does in 2 to 4 words.
+- Edits do not overlap and are listed in the order they appear in the comment. Keep the teacher's meaning in edits: do not add facts about the student.`;
 
 /** The teacher's saved tone notes come after the fixed rules, so they cannot remove them. */
-function systemPrompt(style: string): string {
-  if (!style) return SYSTEM;
-  return `${SYSTEM}
+function withStyle(system: string, style: string): string {
+  if (!style) return system;
+  return `${system}
 
 The teacher's style notes. Follow them unless they break a rule above.
 <style_notes>
@@ -37,27 +64,98 @@ ${style}
 </style_notes>`;
 }
 
-function instructions(action: Action, charLimit: number, pronouns: Pronouns, hasNote: boolean): string {
-  const pronounRule = `Use ${PLACEHOLDER} the first time the student is mentioned. After that, you may use ${PRONOUNS[pronouns]} pronouns for the student.`;
-  const noteRule = hasNote
-    ? ' Also follow the teacher\'s request below. It comes before the style notes if they disagree, but never before the rules.'
-    : '';
-  if (action === 'shorten') {
-    const target = Math.floor(charLimit * 0.9);
-    return `Shorten this comment to under ${target} characters, including spaces. Keep the most important strengths and next steps. If it has bullet lists, keep the layout and drop or merge the least important bullets. ${pronounRule}${noteRule}`;
-  }
-  const length = hasNote ? 'keep it about the same length unless the request says otherwise' : 'keep it about the same length';
-  return `Polish this comment. If it has headings and bullet lists, keep that layout and only improve the wording; otherwise rewrite it as one smooth paragraph. Where the comment covers them, put strengths first, then next steps, then how ${PLACEHOLDER} will be supported at school or home. Keep any opening or closing sentence at the start or end. Remove repetition, vary how sentences begin, and ${length}. ${pronounRule}${noteRule}`;
+const pronounRule = (pronouns: Pronouns) =>
+  `Use ${PLACEHOLDER} the first time the student is mentioned. After that, you may use ${PRONOUNS[pronouns]} pronouns for the student.`;
+
+const request = (note: string) => (note ? `\n\n<teacher_request>\n${note}\n</teacher_request>` : '');
+
+const NOTE_RULE = ' Also follow the teacher\'s request below. It comes before the style notes if they disagree, but never before the rules.';
+
+function shortenPrompt(text: string, charLimit: number, pronouns: Pronouns, note: string): string {
+  const target = Math.floor(charLimit * 0.9);
+  return `Shorten this comment to under ${target} characters, including spaces. Keep the most important strengths and next steps. If it has bullet lists, keep the layout and drop or merge the least important bullets. ${pronounRule(pronouns)}${note ? NOTE_RULE : ''}
+
+Return only the finished comment as plain text: no quotes, bold, markdown headings or notes. Keep the comment's own layout: lines ending in ":" and bullet lines starting with "•" or "-" stay on their own lines, with the same bullet character.${request(note)}
+
+<comment>
+${text}
+</comment>`;
 }
 
-function userPrompt(action: Action, text: string, charLimit: number, pronouns: Pronouns, note: string): string {
-  const request = note ? `\n\n<teacher_request>\n${note}\n</teacher_request>` : '';
-  return `${instructions(action, charLimit, pronouns, Boolean(note))}${request}\n\n<comment>\n${text}\n</comment>`;
+function polishPrompt(text: string, charLimit: number, pronouns: Pronouns, tone: Tone | '', note: string): string {
+  const goal = tone
+    ? `${TONES[tone]} Change the sentences that need it most, up to ${MAX_EDITS}.`
+    : note
+      ? `Change the sentences that need it most to meet the teacher's request, up to ${MAX_EDITS}.`
+      : 'Suggest up to 5 changes that clearly help: remove repetition, vary how sentences begin, fix grammar, or make the wording clearer. If the comment is already good, suggest fewer or none.';
+  return `Suggest changes to this comment, one sentence at a time. ${goal}${note ? NOTE_RULE : ''}
+
+For each change:
+- "from" is copied exactly, character for character, from the comment: one whole sentence, or one whole bullet or heading line, without the line break.
+- "to" is the new version. A bullet line keeps its bullet character. Never change heading lines that end in ":".
+- "why" says what the change does in 2 to 4 words, for example "smoother wording" or "removes repetition".
+- Each sentence is in at most one change. List the changes in the order they appear in the comment.
+- ${pronounRule(pronouns)} Only switch to a pronoun where ${PLACEHOLDER} is already named earlier in the comment.
+- Keep the whole comment under ${charLimit} characters.${request(note)}
+
+<comment>
+${text}
+</comment>`;
+}
+
+const EDITS_FORMAT = {
+  type: 'json_schema',
+  name: 'comment_edits',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['edits'],
+    properties: {
+      edits: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['from', 'to', 'why'],
+          properties: { from: { type: 'string' }, to: { type: 'string' }, why: { type: 'string' } },
+        },
+      },
+    },
+  },
+} as const;
+
+const CHAT_FORMAT = {
+  type: 'json_schema',
+  name: 'chat_reply',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reply', 'sentences', 'edits'],
+    properties: {
+      reply: { type: 'string' },
+      sentences: { type: 'array', items: { type: 'string' } },
+      edits: EDITS_FORMAT.schema.properties.edits,
+    },
+  },
+} as const;
+
+function chatContext(subject: string, level: string, pronouns: Pronouns, comment: string): string {
+  const lines = [
+    `Subject: ${subject}`,
+    level ? `Proficiency level chosen: ${level}` : 'No proficiency level chosen yet.',
+    `The student uses ${PRONOUNS[pronouns]} pronouns.`,
+    comment.trim() ? `The teacher's comment so far:\n<comment>\n${comment}\n</comment>` : 'The comment is empty so far.',
+  ];
+  return `What the teacher is working on:\n${lines.join('\n')}`;
 }
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
+
+const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
 
 /** True when the request carries a valid Supabase session. Only invited teachers have accounts. */
 async function isSignedIn(req: Request, url: string, anonKey: string): Promise<boolean> {
@@ -66,6 +164,67 @@ async function isSignedIn(req: Request, url: string, anonKey: string): Promise<b
   const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
   const { data, error } = await supabase.auth.getUser(token);
   return !error && Boolean(data.user);
+}
+
+type Body = Record<string, unknown>;
+type Built = { params: ResponseCreateParamsNonStreaming; structured: boolean; declined: string };
+
+/** Checks the request and builds the OpenAI call, or returns null when the request is bad. */
+function build(body: Body, model: string): Built | null {
+  const { action, pronouns, style = '', note = '' } = body;
+  if (typeof pronouns !== 'string' || !(pronouns in PRONOUNS)) return null;
+  if (!isText(style, MAX_STYLE_CHARS) || !isText(note, MAX_NOTE_CHARS)) return null;
+  const p = pronouns as Pronouns;
+  const base = { model, max_output_tokens: 16000 };
+
+  if (action === 'polish' || action === 'shorten') {
+    const { text, charLimit, tone = '' } = body;
+    if (!isText(text, MAX_INPUT_CHARS) || !text.trim()) return null;
+    if (typeof charLimit !== 'number' || charLimit < 50) return null;
+    if (tone !== '' && (typeof tone !== 'string' || !(tone in TONES))) return null;
+    const instructions = withStyle(EDIT_SYSTEM, style.trim());
+    const declined = 'The AI declined to rewrite this comment. Try editing it by hand.';
+    if (action === 'shorten') {
+      return { params: { ...base, instructions, input: shortenPrompt(text, charLimit, p, note.trim()) }, structured: false, declined };
+    }
+    return {
+      params: { ...base, instructions, input: polishPrompt(text, charLimit, p, tone as Tone | '', note.trim()), text: { format: EDITS_FORMAT } },
+      structured: true,
+      declined,
+    };
+  }
+
+  if (action === 'chat') {
+    const { messages, subject, level = '', comment = '' } = body;
+    if (!isText(subject, 100) || !isText(level, 40) || !isText(comment, MAX_INPUT_CHARS)) return null;
+    if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES) return null;
+    const valid = messages.every(
+      (m) => m && (m.role === 'user' || m.role === 'assistant') && isText(m.content, MAX_INPUT_CHARS) && m.content.trim(),
+    );
+    if (!valid || messages[messages.length - 1].role !== 'user') return null;
+    const history = (messages as { role: 'user' | 'assistant'; content: string }[]).map((m) => ({ role: m.role, content: m.content }));
+    return {
+      params: {
+        ...base,
+        instructions: withStyle(CHAT_SYSTEM, style.trim()),
+        input: [{ role: 'developer', content: chatContext(subject, level, p, comment) }, ...history],
+        text: { format: CHAT_FORMAT },
+      },
+      structured: true,
+      declined: 'The AI declined to answer. Try asking another way.',
+    };
+  }
+
+  return null;
+}
+
+/** Keeps only well-formed edits from the model's JSON. */
+function cleanEdits(value: unknown): { from: string; to: string; why: string }[] {
+  const edits = (value as { edits?: unknown })?.edits;
+  if (!Array.isArray(edits)) return [];
+  return edits
+    .filter((e) => e && typeof e.from === 'string' && typeof e.to === 'string' && typeof e.why === 'string')
+    .slice(0, MAX_EDITS);
 }
 
 export default async (req: Request): Promise<Response> => {
@@ -77,42 +236,22 @@ export default async (req: Request): Promise<Response> => {
     return json({ error: 'AI is not set up yet. Add OPENAI_API_KEY and the Supabase settings in Netlify.' }, 503);
   }
   if (!(await isSignedIn(req, supabaseUrl, supabaseKey))) {
-    return json({ error: 'Please sign in again to use Polish and Shorten.' }, 401);
+    return json({ error: 'Please sign in again to use the AI.' }, 401);
   }
 
-  let body: { action?: unknown; text?: unknown; charLimit?: unknown; pronouns?: unknown; style?: unknown; note?: unknown };
+  let body: Body;
   try {
     body = await req.json();
   } catch {
     return json({ error: 'Bad request.' }, 400);
   }
-  const { action, text, charLimit, pronouns, style = '', note = '' } = body;
-  if (
-    (action !== 'polish' && action !== 'shorten') ||
-    typeof text !== 'string' ||
-    !text.trim() ||
-    text.length > MAX_INPUT_CHARS ||
-    typeof charLimit !== 'number' ||
-    charLimit < 50 ||
-    typeof pronouns !== 'string' ||
-    !(pronouns in PRONOUNS) ||
-    typeof style !== 'string' ||
-    style.length > MAX_STYLE_CHARS ||
-    typeof note !== 'string' ||
-    note.length > MAX_NOTE_CHARS
-  ) {
-    return json({ error: 'Bad request.' }, 400);
-  }
-
   const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
+  const built = body && typeof body === 'object' ? build(body, model) : null;
+  if (!built) return json({ error: 'Bad request.' }, 400);
+
   try {
     const client = new OpenAI(); // reads OPENAI_API_KEY
-    const response = await client.responses.create({
-      model,
-      instructions: systemPrompt(style.trim()),
-      input: userPrompt(action, text, charLimit, pronouns as Pronouns, note.trim()),
-      max_output_tokens: 4000,
-    });
+    const response = await client.responses.create(built.params);
 
     const result = response.output_text.trim();
     if (!result) {
@@ -120,14 +259,28 @@ export default async (req: Request): Promise<Response> => {
         (item) => item.type === 'message' && item.content.some((part) => part.type === 'refusal'),
       );
       if (refused || response.incomplete_details?.reason === 'content_filter') {
-        return json({ error: 'The AI declined to rewrite this comment. Try editing it by hand.' }, 422);
+        return json({ error: built.declined }, 422);
       }
       return json({ error: 'The AI did not finish. Please try again.' }, 502);
     }
     if (response.status === 'incomplete') {
       return json({ error: 'The AI did not finish. Please try again.' }, 502);
     }
-    return json({ text: result });
+    if (!built.structured) return json({ text: result });
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(result);
+    } catch {
+      return json({ error: 'The AI sent back something unexpected. Please try again.' }, 502);
+    }
+    if (body.action === 'polish') return json({ edits: cleanEdits(parsed) });
+    const { reply, sentences } = parsed as { reply?: unknown; sentences?: unknown };
+    return json({
+      edits: cleanEdits(parsed),
+      reply: typeof reply === 'string' ? reply.trim() : '',
+      sentences: Array.isArray(sentences) ? sentences.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4) : [],
+    });
   } catch (err) {
     if (err instanceof OpenAI.AuthenticationError) {
       console.error('OpenAI auth failed', err.message);

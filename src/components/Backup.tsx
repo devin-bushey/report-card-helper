@@ -76,7 +76,7 @@ export default function Backup({ data, update }: Props) {
         <div className="backup-card">
           <p className="small">
             <strong>{pending.fileName}</strong> has {count(pending.data.students.length, 'student')} and{' '}
-            {count(pending.data.subjects.length, 'subject')}. Restoring replaces everything in this browser: students, comments,
+            {count(pending.data.subjects.length, 'subject')}. Restoring replaces all your current work (and the cloud copy if you're signed in): students, comments,
             levels, the comment bank and settings. Download a backup first if you want to keep what's here now.
           </p>
           <div className="backup-row">

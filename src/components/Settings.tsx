@@ -206,7 +206,7 @@ export default function Settings({ data, update, email, needsPassword, onSignOut
 
       <Section
         title="Backup"
-        intro="Your work is saved in this browser only. Download a backup now and then, and before clearing your browser or switching computers."
+        intro="Download everything as a file to keep your own copy. Restoring a file replaces your current work, including the cloud copy when you are signed in."
       >
         <Backup data={data} update={update} />
       </Section>

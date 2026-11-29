@@ -39,6 +39,15 @@ export default function AskAi({
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Grow the box to fit what's typed.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [input]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needSignIn, setNeedSignIn] = useState<string | null>(null);
@@ -198,9 +207,18 @@ export default function AskAi({
           void send(input);
         }}
       >
-        <input
+        <textarea
+          ref={inputRef}
+          rows={1}
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter sends; Shift+Enter adds a new line.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void send(input);
+            }
+          }}
           maxLength={MAX_QUESTION_CHARS}
           placeholder={busy && messages.length === 0 ? 'Thinking…' : 'Ask for ideas or changes, e.g. how can I improve the formatting?'}
           aria-label="Ask the AI"
@@ -225,10 +243,6 @@ export default function AskAi({
           </button>
         )}
       </div>
-
-      {input.trim() && (
-        <p className="muted small ask-ai-note">{studentName}'s name is hidden from the AI; other names you type are not.</p>
-      )}
     </div>
   );
 }

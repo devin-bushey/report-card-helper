@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import { EditorState } from '@tiptap/pm/state';
+import { EditorContent, Extension, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import { EditorState, Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Slice } from '@tiptap/pm/model';
 import Document from '@tiptap/extension-document';
 import Paragraph from '@tiptap/extension-paragraph';
@@ -51,10 +52,55 @@ const LineBreak = HardBreak.extend({
   },
 });
 
+// Briefly colours text that a bank click or AI suggestion put in, so the teacher can see where it went.
+// Screen only: it never changes the comment text.
+const flashKey = new PluginKey<DecorationSet>('flash');
+const FLASH_MS = 2500;
+const Flash = Extension.create({
+  name: 'flash',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<DecorationSet>({
+        key: flashKey,
+        state: {
+          init: () => DecorationSet.empty,
+          apply: (tr, set) => {
+            const range = tr.getMeta(flashKey) as { from: number; to: number } | null | undefined;
+            if (range === null) return DecorationSet.empty;
+            if (range) return DecorationSet.create(tr.doc, [Decoration.inline(range.from, range.to, { class: 'flash' })]);
+            return set.map(tr.mapping, tr.doc);
+          },
+        },
+        props: { decorations: (state) => flashKey.getState(state) },
+      }),
+    ];
+  },
+});
+
+let flashTimer: number | undefined;
+
+/** Flashes the part of `next` that differs from `prev`: from the first change to the last. */
+function flashChange(editor: Editor, prev: string, next: string) {
+  let start = 0;
+  while (start < prev.length && start < next.length && prev[start] === next[start]) start++;
+  let end = 0;
+  while (end < prev.length - start && end < next.length - start && prev[prev.length - 1 - end] === next[next.length - 1 - end]) end++;
+  if (start >= next.length - end) return; // Only removed text, so nothing to show.
+  const { segments } = docToText(editor.state.doc);
+  const from = textToPos(segments, start, 'start');
+  const to = textToPos(segments, next.length - end, 'end');
+  if (from == null || to == null || to <= from) return;
+  editor.view.dispatch(editor.state.tr.setMeta(flashKey, { from, to }).setMeta('addToHistory', false));
+  clearTimeout(flashTimer);
+  flashTimer = window.setTimeout(() => {
+    if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(flashKey, null).setMeta('addToHistory', false));
+  }, FLASH_MS);
+}
+
 // Only what a comment can hold: lines, bullets and bold. Pasted headings, links and so on become plain text.
 const extensions = [
   Document, Paragraph, Text, Bold, LineBreak, BulletList, ListKeymap, UndoRedo, Dropcursor, Gapcursor,
-  FlatListItem,
+  FlatListItem, Flash,
   Placeholder.configure({ placeholder: 'Click lines on the right to build the comment, or type here.' }),
 ];
 
@@ -116,6 +162,7 @@ export default function CommentBox({ docKey, comment, onChange, label }: Props) 
     const newDoc = shownKey.current !== docKey;
     shownKey.current = docKey;
     if (!newDoc && comment === lastText.current) return;
+    const prev = lastText.current;
     lastText.current = comment;
     if (newDoc) {
       // A new state, so Undo can't bring back the last student's comment.
@@ -125,6 +172,7 @@ export default function CommentBox({ docKey, comment, onChange, label }: Props) 
     } else {
       // Kept in the undo history, so Ctrl/⌘+Z can take back a bank click.
       editor.commands.setContent(textToDoc(comment), { emitUpdate: false });
+      flashChange(editor, prev, comment);
     }
   }, [editor, docKey, comment]);
 

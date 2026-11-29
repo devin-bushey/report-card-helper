@@ -6,6 +6,7 @@ import { findLevel, LEVELS, type CommentList, type Level, type Status, type Stud
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
 import AskAi from './AskAi';
 import { SuggestBankLines } from './BankLines';
+import { loadAiToolsOpen, saveAiToolsOpen } from '../store';
 
 const REVIEW_NOTE = 'Nothing changes until you accept it.';
 
@@ -52,6 +53,7 @@ export default function CommentEditor({
   const [undoCount, setUndoCount] = useState(0);
   const [customOpen, setCustomOpen] = useState(false);
   const [aiNote, setAiNote] = useState('');
+  const [toolsOpen, setToolsOpen] = useState(loadAiToolsOpen);
 
   const words = countWords(comment);
   const empty = !comment.trim();
@@ -296,141 +298,157 @@ export default function CommentEditor({
           </div>
         </div>
 
-        <div className="ai-row">
-          <span className="ai-row-label">Improve</span>
-          <div className="ai-row-body">
-            <div className="ai-tools">
-              <button type="button" className="btn btn-small" onClick={() => runAi('polish')} disabled={empty || aiBusy !== null} title={`Suggests fixes right away. ${REVIEW_NOTE}`}>
-                {aiBusy === 'polish' && !busyTone ? 'Polishing…' : '✨ Polish'}
-              </button>
-              <button type="button" className="btn btn-small" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null} title={`Writes a shorter version right away. ${REVIEW_NOTE}`}>
-                {aiBusy === 'shorten' ? 'Shortening…' : 'Shorten'}
-              </button>
-              <span className="ai-lead">or make it</span>
-              <div className="chips" role="group" aria-label="Polish with a tone">
-                {TONES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`chip ${busyTone === t.id ? 'chip-active' : ''}`}
-                    onClick={() => runAi('polish', t.id)}
-                    disabled={empty || aiBusy !== null}
-                    title={`Polish now so it sounds ${t.label.toLowerCase()}. ${REVIEW_NOTE}`}
-                  >
-                    {busyTone === t.id && <span className="spinner" aria-hidden="true" />}
-                    {t.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className={`chip ${customOpen ? 'chip-active' : ''}`}
-                  onClick={() => setCustomOpen(!customOpen)}
-                  aria-expanded={customOpen}
-                  title="Type your own request for Polish and Shorten"
-                >
-                  Custom…
+        <button
+          type="button"
+          className="ai-group-toggle"
+          onClick={() => {
+            setToolsOpen(!toolsOpen);
+            saveAiToolsOpen(!toolsOpen);
+          }}
+          aria-expanded={toolsOpen}
+          aria-controls="ai-tools-group"
+        >
+          <span>Improve &amp; bank</span>
+          <span className="ai-group-arrow" aria-hidden="true">{toolsOpen ? '▴' : '▾'}</span>
+        </button>
+        {/* Hidden, not removed, so results stay while closed. */}
+        <div id="ai-tools-group" className="ai-group" hidden={!toolsOpen}>
+          <div className="ai-row">
+            <span className="ai-row-label">Improve</span>
+            <div className="ai-row-body">
+              <div className="ai-tools">
+                <button type="button" className="btn btn-small" onClick={() => runAi('polish')} disabled={empty || aiBusy !== null} title={`Suggests fixes right away. ${REVIEW_NOTE}`}>
+                  {aiBusy === 'polish' && !busyTone ? 'Polishing…' : '✨ Polish'}
                 </button>
+                <button type="button" className="btn btn-small" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null} title={`Writes a shorter version right away. ${REVIEW_NOTE}`}>
+                  {aiBusy === 'shorten' ? 'Shortening…' : 'Shorten'}
+                </button>
+                <span className="ai-lead">or make it</span>
+                <div className="chips" role="group" aria-label="Polish with a tone">
+                  {TONES.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`chip ${busyTone === t.id ? 'chip-active' : ''}`}
+                      onClick={() => runAi('polish', t.id)}
+                      disabled={empty || aiBusy !== null}
+                      title={`Polish now so it sounds ${t.label.toLowerCase()}. ${REVIEW_NOTE}`}
+                    >
+                      {busyTone === t.id && <span className="spinner" aria-hidden="true" />}
+                      {t.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={`chip ${customOpen ? 'chip-active' : ''}`}
+                    onClick={() => setCustomOpen(!customOpen)}
+                    aria-expanded={customOpen}
+                    title="Type your own request for Polish and Shorten"
+                  >
+                    Custom…
+                  </button>
+                </div>
               </div>
+
+              {customOpen && (
+                <form
+                  className="ai-note"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!empty && aiBusy === null) runAi('polish');
+                  }}
+                >
+                  <div className="inline-row">
+                    <input
+                      value={aiNote}
+                      onChange={(e) => setAiNote(e.target.value)}
+                      maxLength={MAX_NOTE_CHARS}
+                      placeholder="Your request, e.g. mention the reading goal"
+                      aria-label="Your request for Polish and Shorten"
+                      autoFocus
+                    />
+                    <button type="submit" className="btn btn-small" disabled={empty || aiBusy !== null || !aiNote.trim()}>
+                      Polish
+                    </button>
+                  </div>
+                  <p className="muted small">Also used by Shorten while open. {student.name}'s name is hidden from the AI; other names are not.</p>
+                </form>
+              )}
+
+              {needSignIn && (
+                <div className="prompt-card">
+                  <p className="small">{needSignIn} Signing in also saves your work to the cloud.</p>
+                  <div className="inline-row">
+                    <button type="button" className="btn btn-primary" onClick={onSignIn}>
+                      Sign in
+                    </button>
+                    <button type="button" className="btn btn-quiet" onClick={() => setNeedSignIn(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {aiBusy && (
+                <p className="ai-status small" role="status">
+                  <span className="spinner" aria-hidden="true" />
+                  {aiBusy === 'shorten' ? 'Shortening' : busyTone ? `Polishing to sound ${TONES.find((t) => t.id === busyTone)!.label.toLowerCase()}` : 'Polishing'}
+                  … {REVIEW_NOTE}
+                </p>
+              )}
+
+              {aiError && <p className="error small">{aiError}</p>}
+
+              {suggestions && (
+                <AiSuggestions
+                  suggestions={suggestions}
+                  label={suggestionsLabel}
+                  comment={comment}
+                  onFind={findInBox}
+                  onAccept={acceptEdit}
+                  onReject={(id) => setStatus([id], 'rejected')}
+                  onAcceptAll={acceptAll}
+                  onClose={() => setSuggestions(null)}
+                />
+              )}
+
+              {shortened !== null && (
+                <div className="suggestion">
+                  <div className="suggestion-head">
+                    <strong>Shorter version</strong>
+                    <span className="count">
+                      {countWords(shortened)} words, was {words}
+                    </span>
+                  </div>
+                  <p className="suggestion-text">{shortened}</p>
+                  <div className="actions">
+                    <button type="button" className="btn btn-primary" onClick={acceptShortened}>
+                      ✓ Use this
+                    </button>
+                    <button type="button" className="btn" onClick={() => setShortened(null)}>
+                      ✗ Keep mine
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-
-            {customOpen && (
-              <form
-                className="ai-note"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!empty && aiBusy === null) runAi('polish');
-                }}
-              >
-                <div className="inline-row">
-                  <input
-                    value={aiNote}
-                    onChange={(e) => setAiNote(e.target.value)}
-                    maxLength={MAX_NOTE_CHARS}
-                    placeholder="Your request, e.g. mention the reading goal"
-                    aria-label="Your request for Polish and Shorten"
-                    autoFocus
-                  />
-                  <button type="submit" className="btn btn-small" disabled={empty || aiBusy !== null || !aiNote.trim()}>
-                    Polish
-                  </button>
-                </div>
-                <p className="muted small">Also used by Shorten while open. {student.name}'s name is hidden from the AI; other names are not.</p>
-              </form>
-            )}
-
-            {needSignIn && (
-              <div className="prompt-card">
-                <p className="small">{needSignIn} Signing in also saves your work to the cloud.</p>
-                <div className="inline-row">
-                  <button type="button" className="btn btn-primary" onClick={onSignIn}>
-                    Sign in
-                  </button>
-                  <button type="button" className="btn btn-quiet" onClick={() => setNeedSignIn(null)}>
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {aiBusy && (
-              <p className="ai-status small" role="status">
-                <span className="spinner" aria-hidden="true" />
-                {aiBusy === 'shorten' ? 'Shortening' : busyTone ? `Polishing to sound ${TONES.find((t) => t.id === busyTone)!.label.toLowerCase()}` : 'Polishing'}
-                … {REVIEW_NOTE}
-              </p>
-            )}
-
-            {aiError && <p className="error small">{aiError}</p>}
-
-            {suggestions && (
-              <AiSuggestions
-                suggestions={suggestions}
-                label={suggestionsLabel}
-                comment={comment}
-                onFind={findInBox}
-                onAccept={acceptEdit}
-                onReject={(id) => setStatus([id], 'rejected')}
-                onAcceptAll={acceptAll}
-                onClose={() => setSuggestions(null)}
-              />
-            )}
-
-            {shortened !== null && (
-              <div className="suggestion">
-                <div className="suggestion-head">
-                  <strong>Shorter version</strong>
-                  <span className="count">
-                    {countWords(shortened)} words, was {words}
-                  </span>
-                </div>
-                <p className="suggestion-text">{shortened}</p>
-                <div className="actions">
-                  <button type="button" className="btn btn-primary" onClick={acceptShortened}>
-                    ✓ Use this
-                  </button>
-                  <button type="button" className="btn" onClick={() => setShortened(null)}>
-                    ✗ Keep mine
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
-        </div>
 
-        <div className="ai-row">
-          <span className="ai-row-label">Bank</span>
-          <div className="ai-row-body">
-            <SuggestBankLines
-              studentName={student.name}
-              pronouns={student.pronouns}
-              subjectName={subject.name}
-              levelLabel={levelLabel}
-              comment={comment}
-              aiStyle={aiStyle}
-              lists={lists}
-              onSave={onSaveToBank}
-              onSignIn={onSignIn}
-            />
+          <div className="ai-row">
+            <span className="ai-row-label">Bank</span>
+            <div className="ai-row-body">
+              <SuggestBankLines
+                studentName={student.name}
+                pronouns={student.pronouns}
+                subjectName={subject.name}
+                levelLabel={levelLabel}
+                comment={comment}
+                aiStyle={aiStyle}
+                lists={lists}
+                onSave={onSaveToBank}
+                onSignIn={onSignIn}
+              />
+            </div>
           </div>
         </div>
       </div>

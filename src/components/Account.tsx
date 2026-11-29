@@ -5,24 +5,31 @@ import RequestAccess from './RequestAccess';
 
 interface Props {
   email: string | undefined;
-  /** Signed in from an invite or reset email, and no password chosen yet. */
-  needsPassword: boolean;
   onSignOut: () => Promise<string | null>;
 }
 
 type Message = { text: string; error: boolean } | null;
 
-/** Sign in with email and password, choose a password, sign out, or ask for an account. */
-export default function Account({ email, needsPassword, onSignOut }: Props) {
+/** The Account section in Settings: who is signed in, change password, sign out. */
+export default function Account({ email, onSignOut }: Props) {
+  const [changing, setChanging] = useState(false);
   if (!supabase) return <p className="muted small">Cloud save is not set up yet. Your work is saved in this browser.</p>;
-  if (!email) return <SignInForm />;
   return (
     <>
       <p className="small">
-        Signed in as <strong>{email}</strong>. Your work saves to the cloud and opens on any device you sign in on.
+        Signed in as <strong>{email}</strong>. Your work saves automatically to the cloud and opens on any device you
+        sign in on.
       </p>
-      {needsPassword && <ChoosePassword />}
-      <SignOut onSignOut={onSignOut} />
+      {changing ? (
+        <ChoosePassword label="New password" onDone={() => setChanging(false)} />
+      ) : (
+        <div className="inline-row">
+          <button type="button" className="btn" onClick={() => setChanging(true)}>
+            Change password
+          </button>
+          <SignOut onSignOut={onSignOut} />
+        </div>
+      )}
     </>
   );
 }
@@ -50,7 +57,7 @@ function useAction() {
   return { busy, message, setMessage, run };
 }
 
-function SignInForm() {
+export function SignInForm() {
   const [email, setEmail] = useState('');
   const [password, setPasswordInput] = useState('');
   const { busy, message, setMessage, run } = useAction();
@@ -104,7 +111,7 @@ function SignInForm() {
   );
 }
 
-function ChoosePassword() {
+export function ChoosePassword({ label = 'Choose a password', onDone }: { label?: string; onDone?: () => void }) {
   const [password, setPasswordInput] = useState('');
   const { busy, message, run } = useAction();
   const tooShort = password.length < MIN_PASSWORD;
@@ -115,11 +122,14 @@ function ChoosePassword() {
         className="sign-in"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!tooShort && !busy) void run(() => setPassword(password));
+          if (!tooShort && !busy) void run(async () => {
+            await setPassword(password);
+            onDone?.();
+          });
         }}
       >
         <label className="field">
-          <span>Choose a password</span>
+          <span>{label}</span>
           <input
             type="password"
             value={password}
@@ -132,6 +142,11 @@ function ChoosePassword() {
           <button type="submit" className="btn btn-primary" disabled={tooShort || busy}>
             {busy ? 'Saving…' : 'Save password'}
           </button>
+          {onDone && (
+            <button type="button" className="btn btn-quiet" onClick={onDone}>
+              Cancel
+            </button>
+          )}
         </div>
       </form>
       <p className="muted small">At least {MIN_PASSWORD} characters. You'll use it with your email to sign in next time.</p>
@@ -144,14 +159,14 @@ function SignOut({ onSignOut }: { onSignOut: () => Promise<string | null> }) {
   const [message, setMessage] = useState<Message>(null);
   return (
     <>
-      <div>
+      <span>
         <ConfirmButton
           label="Sign out"
           confirmLabel="Sign out and remove from this device"
           className="btn"
           onConfirm={() => void onSignOut().then((err) => err && setMessage({ text: err, error: true }))}
         />
-      </div>
+      </span>
       <Note message={message} />
     </>
   );

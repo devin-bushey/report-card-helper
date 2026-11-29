@@ -16,20 +16,19 @@ interface Props {
   data: AppData;
   update: (fn: (d: AppData) => AppData) => void;
   email: string | undefined;
-  needsPassword: boolean;
   onSignOut: () => Promise<string | null>;
 }
 
-export default function Settings({ data, update, email, needsPassword, onSignOut }: Props) {
+export default function Settings({ data, update, email, onSignOut }: Props) {
   const [newSubject, setNewSubject] = useState('');
 
   return (
     <div className="settings">
       <Section
         title="Account"
-        intro="Sign in to save your work to the cloud and use it on more than one device. Your data is stored in Canada and only your account can open it."
+        intro="Your data is stored in Canada and only your account can open it."
       >
-        <Account email={email} needsPassword={needsPassword} onSignOut={onSignOut} />
+        <Account email={email} onSignOut={onSignOut} />
       </Section>
 
       <Section

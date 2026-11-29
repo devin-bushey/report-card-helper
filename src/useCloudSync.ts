@@ -8,6 +8,9 @@ import type { AppData } from './types';
 
 export type SyncStatus = 'off' | 'signed-out' | 'syncing' | 'saved' | 'offline' | 'error' | 'conflict';
 
+/** What the app shows: the sign-in page, a loading screen, the choose-password step, or the app. */
+export type Gate = 'loading' | 'signed-out' | 'password' | 'open';
+
 const SAVE_DELAY_MS = 2000;
 const RETRY_MS = 30000;
 
@@ -26,6 +29,10 @@ function stable(value: unknown): string {
  */
 export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
   const [session, setSession] = useState<Session | null>(null);
+  // False until the saved sign-in has been read, so the sign-in page doesn't flash on reload.
+  const [authReady, setAuthReady] = useState(!supabase);
+  // The account whose cloud copy has been loaded on this device since sign-in.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [status, setStatus] = useState<SyncStatus>(supabase ? 'signed-out' : 'off');
   const [conflict, setConflict] = useState<CloudCopy | null>(null);
 
@@ -41,7 +48,14 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
   const again = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => onSession(setSession), []);
+  useEffect(
+    () =>
+      onSession((s) => {
+        setSession(s);
+        setAuthReady(true);
+      }),
+    [],
+  );
 
   /** Puts cloud data on this device without counting it as a local change. */
   const applyCopy = useCallback(
@@ -104,6 +118,7 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
       setStatus(err instanceof CloudError && err.message === 'Offline' ? 'offline' : 'error');
       timer.current = setTimeout(() => void sync(), RETRY_MS);
     } finally {
+      setLoadedFor(uid);
       busy.current = false;
       if (again.current) {
         again.current = false;
@@ -163,6 +178,7 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
     // Clear this device first, so the signed-out screen never shows the old class.
     signingOut.current = true;
     clearTimeout(timer.current);
+    setLoadedFor(null);
     clearMeta();
     const fresh = createSeedData();
     saveData(fresh);
@@ -175,5 +191,17 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
     return null;
   };
 
-  return { email: session?.user.email, needsPassword: needsPassword(session), status, conflict, resolve, changed, signOutHere };
+  const gate: Gate = !supabase
+    ? 'open'
+    : !authReady
+      ? 'loading'
+      : !userId
+        ? 'signed-out'
+        : needsPassword(session)
+          ? 'password'
+          : loadedFor !== userId
+            ? 'loading'
+            : 'open';
+
+  return { email: session?.user.email, gate, status, conflict, resolve, changed, signOutHere };
 }

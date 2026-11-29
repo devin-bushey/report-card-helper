@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ClassWriteUp from './components/ClassWriteUp';
 import Welcome from './components/Welcome';
 import CommentBank from './components/CommentBank';
 import CommentEditor, { COMMENT_BOX_ID } from './components/CommentEditor';
 import Settings from './components/Settings';
+import SignInPage from './components/SignInPage';
 import StudentList from './components/StudentList';
 import SubjectTabs from './components/SubjectTabs';
 import {
@@ -96,6 +97,31 @@ export default function App() {
 
   const notify = (text: string, error = false) => setToast({ text, error, at: Date.now() });
 
+  // Once per sign-in, say where work goes.
+  // Only after the sign-in page was shown, not on every reload.
+  const sawSignIn = useRef(false);
+  useEffect(() => {
+    if (cloud.gate === 'signed-out' || cloud.gate === 'password') sawSignIn.current = true;
+    if (cloud.gate === 'open' && sawSignIn.current) {
+      sawSignIn.current = false;
+      notify('Signed in. Your changes save automatically.');
+    }
+  }, [cloud.gate]);
+
+  // Toasts when cloud saving starts, stops or recovers. The header shows the rest.
+  const lastStatus = useRef<SyncStatus>(cloud.status);
+  useEffect(() => {
+    const before = lastStatus.current;
+    lastStatus.current = cloud.status;
+    if (before === cloud.status) return;
+    if (cloud.status === 'offline') notify("You're offline. Changes are kept on this device until you reconnect.");
+    else if (cloud.status === 'error' && before !== 'offline') {
+      notify("Couldn't reach the cloud. Changes are kept on this device and will save when it's back.", true);
+    } else if (cloud.status === 'saved' && (before === 'offline' || before === 'error')) {
+      notify('Back online. All changes saved.');
+    }
+  }, [cloud.status]);
+
   const setCurrentComment = (text: string) => {
     if (!student || !subject) return;
     update((d) => setComment(d, student.id, subject.id, text));
@@ -168,6 +194,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  if (cloud.gate !== 'open') return <SignInPage step={cloud.gate} email={cloud.email} onSignOut={cloud.signOutHere} />;
+
   return (
     <div className="app">
       <header className="header">
@@ -186,7 +214,7 @@ export default function App() {
             </span>
           </div>
         )}
-        <SyncBadge status={cloud.status} onClick={() => setView('settings')} />
+        <SaveStatus status={cloud.status} />
         <nav className="views">
           <button type="button" className={`view ${view === 'write' ? 'view-active' : ''}`} onClick={() => setView('write')}>
             Write
@@ -211,10 +239,16 @@ export default function App() {
             {new Date(cloud.conflict.updatedAt).toLocaleString()}. Which one do you want to keep?
           </span>
           <span className="banner-actions">
-            <button type="button" className="btn" onClick={() => cloud.resolve('cloud')}>
+            <button type="button" className="btn" onClick={() => {
+                cloud.resolve('cloud');
+                notify('Using the cloud copy. The copy from this device was kept as a backup in this browser.');
+              }}>
               Use the cloud copy
             </button>
-            <button type="button" className="btn" onClick={() => cloud.resolve('device')}>
+            <button type="button" className="btn" onClick={() => {
+                cloud.resolve('device');
+                notify("Keeping this device's copy. It's saving to the cloud now.");
+              }}>
               Keep this device's
             </button>
           </span>
@@ -227,7 +261,6 @@ export default function App() {
             data={data}
             update={update}
             email={cloud.email}
-            needsPassword={cloud.needsPassword}
             onSignOut={cloud.signOutHere}
           />
         </main>
@@ -309,23 +342,27 @@ export default function App() {
   );
 }
 
-const SYNC_LABELS: Record<SyncStatus, string> = {
+const SAVE_LABELS: Record<SyncStatus, string> = {
   off: '',
-  'signed-out': 'Saved on this device',
+  'signed-out': '',
   syncing: 'Saving…',
-  saved: 'Saved',
-  offline: 'Offline, saved on this device',
-  error: 'Cloud save failed, saved on this device',
-  conflict: 'Choose a version',
+  saved: '✓ All changes saved',
+  offline: 'Offline: saved on this device',
+  error: 'Not saved to the cloud yet',
+  conflict: 'Choose a version above',
 };
 
-/** Shows where the work is saved. Click to open the account settings. */
-function SyncBadge({ status, onClick }: { status: SyncStatus; onClick: () => void }) {
-  if (status === 'off') return null;
+/** Shows that work saves by itself. Plain text, not a button. */
+function SaveStatus({ status }: { status: SyncStatus }) {
+  if (!SAVE_LABELS[status]) return null;
   const warn = status === 'offline' || status === 'error' || status === 'conflict';
   return (
-    <button type="button" className={`sync ${warn ? 'sync-warn' : ''}`} onClick={onClick} title="Account and cloud save">
-      {SYNC_LABELS[status]}
-    </button>
+    <span
+      className={`sync ${warn ? 'sync-warn' : ''}`}
+      role="status"
+      title="Changes save automatically as you work, to this device and to the cloud."
+    >
+      {SAVE_LABELS[status]}
+    </span>
   );
 }

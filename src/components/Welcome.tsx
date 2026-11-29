@@ -99,7 +99,6 @@ export default function Welcome({ onClose }: Props) {
       </p>
 
       <div className="welcome-foot">
-        <p className="small muted credit">Frizzle is free.</p>
         <button type="button" className="btn btn-primary" onClick={() => ref.current?.close()} autoFocus>
           Seatbelts, everyone!
         </button>

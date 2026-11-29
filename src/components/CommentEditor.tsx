@@ -5,6 +5,7 @@ import { appendLine, continueList, countWords, replaceOnce, toggleList } from '.
 import { findLevel, LEVELS, type CommentList, type Level, type Status, type Student, type Subject } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
 import AskAi from './AskAi';
+import { SuggestBankLines } from './BankLines';
 
 const REVIEW_NOTE = 'Nothing changes until you accept it.';
 
@@ -413,11 +414,26 @@ export default function CommentEditor({
                 </div>
               </div>
             )}
+          </div>
+        </div>
 
+        <div className="ai-row">
+          <span className="ai-row-label">Bank</span>
+          <div className="ai-row-body">
+            <SuggestBankLines
+              studentName={student.name}
+              pronouns={student.pronouns}
+              subjectName={subject.name}
+              levelLabel={levelLabel}
+              comment={comment}
+              aiStyle={aiStyle}
+              lists={lists}
+              onSave={onSaveToBank}
+              onSignIn={onSignIn}
+            />
           </div>
         </div>
       </div>
-
     </section>
   );
 }

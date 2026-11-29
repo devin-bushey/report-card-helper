@@ -79,7 +79,6 @@ export default function AskAi({
     { label: 'Next steps', text: `Give me 3 next-step ideas for ${subjectName}${at}.` },
     { label: 'Strengths', text: `Write 3 strength sentences for ${subjectName}${at}.` },
     { label: 'Help at home', text: `Suggest 3 ways the family can support ${studentName} with ${subjectName} at home.` },
-    { label: 'Bank lines', text: `Suggest 4 reusable comment bank lines for ${subjectName}${at}.` },
     ...(comment.trim()
       ? [
           { label: "What's missing?", text: `What is missing from my comment? Check it has strengths, next steps and how ${studentName} will be supported.` },

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { BankLine } from '../ai';
+import { askChat, NotSignedInError, type BankLine } from '../ai';
 import { AI_SECTION_TITLE } from '../store';
-import type { CommentList } from '../types';
+import type { CommentList, Pronouns } from '../types';
 
 const TOKEN = /(\{(?:name|their|them|themselves)\})/i;
 
@@ -73,5 +73,79 @@ function BankLineRow({ line, lists, onSave }: { line: BankLine; lists: CommentLi
         )}
       </div>
     </div>
+  );
+}
+
+interface SuggestProps {
+  studentName: string;
+  pronouns: Pronouns;
+  subjectName: string;
+  /** e.g. "Developing", or blank. */
+  levelLabel: string;
+  comment: string;
+  aiStyle: string;
+  lists: CommentList[];
+  onSave: Props['onSave'];
+  onSignIn: () => void;
+}
+
+/** The Bank row: asks the AI for reusable lines for this subject and level. */
+export function SuggestBankLines({ studentName, pronouns, subjectName, levelLabel, comment, aiStyle, lists, onSave, onSignIn }: SuggestProps) {
+  const [lines, setLines] = useState<BankLine[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [needSignIn, setNeedSignIn] = useState<string | null>(null);
+  const at = levelLabel ? ` at the ${levelLabel} level` : '';
+
+  const suggest = async () => {
+    setBusy(true);
+    setError(null);
+    setNeedSignIn(null);
+    try {
+      const reply = await askChat({
+        messages: [{ role: 'user', text: `Suggest 4 reusable comment bank lines for ${subjectName}${at}.` }],
+        comment,
+        subject: subjectName,
+        level: levelLabel,
+        sections: lists.map((l) => l.title),
+        studentName,
+        pronouns,
+        style: aiStyle,
+      });
+      if (!reply.bankLines.length) setError('The AI did not suggest any lines. Please try again.');
+      setLines(reply.bankLines);
+    } catch (err) {
+      if (err instanceof NotSignedInError) setNeedSignIn(err.message);
+      else setError(err instanceof Error ? err.message : 'The AI request failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="ai-tools">
+        <button type="button" className="btn btn-small" onClick={suggest} disabled={busy} title="New lines you can save and reuse for any student">
+          {busy ? 'Suggesting…' : `Suggest lines for ${subjectName}`}
+        </button>
+        {lines && lines.length > 0 && !busy && (
+          <button type="button" className="link small ai-clear" onClick={() => setLines(null)}>
+            Clear
+          </button>
+        )}
+      </div>
+      {needSignIn && (
+        <div className="prompt-card">
+          <p className="small">{needSignIn}</p>
+          <div className="inline-row">
+            <button type="button" className="btn btn-primary" onClick={onSignIn}>
+              Sign in
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p className="error small">{error}</p>}
+      {lines && lines.length > 0 && <BankLines lines={lines} lists={lists} onSave={onSave} />}
+    </>
   );
 }

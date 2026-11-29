@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { askAi, MAX_NOTE_CHARS, WrongPasscodeError, type AiAction } from '../ai';
+import { askAi, MAX_NOTE_CHARS, NotSignedInError, type AiAction } from '../ai';
 import { continueList, toggleList } from '../text';
 import { LEVELS, type Level, type Status, type Student, type Subject } from '../types';
 
@@ -17,8 +17,8 @@ interface Props {
   level: Level | undefined;
   status: Status;
   charLimit: number;
-  passcode: string;
-  onPasscodeChange: (code: string) => void;
+  /** Opens Settings, where the teacher signs in. */
+  onSignIn: () => void;
   aiStyle: string;
   onChange: (text: string) => void;
   onLevelChange: (level: Level | undefined) => void;
@@ -30,7 +30,7 @@ interface Props {
 }
 
 export default function CommentEditor({
-  student, subject, comment, level, status, charLimit, passcode, onPasscodeChange, aiStyle,
+  student, subject, comment, level, status, charLimit, onSignIn, aiStyle,
   onChange, onLevelChange, onDoneChange, onCopy, onCopyNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<AiAction | null>(null);
@@ -44,16 +44,10 @@ export default function CommentEditor({
   const empty = !comment.trim();
   const done = status === 'done';
 
-  // Asks for the passcode in place, then runs the action that needed it.
-  const [askCode, setAskCode] = useState<{ action: AiAction; wrong: boolean } | null>(null);
-  const [codeInput, setCodeInput] = useState('');
+  const [needSignIn, setNeedSignIn] = useState<string | null>(null);
 
-  const runAi = async (action: AiAction, code = passcode) => {
-    if (!code) {
-      setAskCode({ action, wrong: false });
-      return;
-    }
-    setAskCode(null);
+  const runAi = async (action: AiAction) => {
+    setNeedSignIn(null);
     setAiBusy(action);
     setAiError(null);
     setSuggestion(null);
@@ -64,16 +58,13 @@ export default function CommentEditor({
         studentName: student.name,
         pronouns: student.pronouns,
         charLimit,
-        passcode: code,
         style: aiStyle,
         note: aiNote,
       });
       setSuggestion(text);
     } catch (err) {
-      if (err instanceof WrongPasscodeError) {
-        setAskCode({ action, wrong: true });
-        setCodeInput('');
-      } else setAiError(err instanceof Error ? err.message : 'The AI request failed.');
+      if (err instanceof NotSignedInError) setNeedSignIn(err.message);
+      else setAiError(err instanceof Error ? err.message : 'The AI request failed.');
     } finally {
       setAiBusy(null);
     }
@@ -242,40 +233,18 @@ export default function CommentEditor({
         )}
       </form>
 
-      {askCode && (
-        <form
-          className="passcode-card"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const code = codeInput.trim();
-            if (!code) return;
-            onPasscodeChange(code);
-            void runAi(askCode.action, code);
-          }}
-        >
-          <p className="small">
-            {askCode.wrong
-              ? "That passcode didn't work. Try again."
-              : 'Enter the AI passcode to use Polish and Shorten. You only need to do this once.'}
-          </p>
-          <div className="passcode-row">
-            <input
-              type="password"
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value)}
-              placeholder="Passcode"
-              aria-label="AI passcode"
-              autoComplete="off"
-              autoFocus
-            />
-            <button type="submit" className="btn btn-primary" disabled={!codeInput.trim()}>
-              Save and {askCode.action === 'polish' ? 'polish' : 'shorten'}
+      {needSignIn && (
+        <div className="prompt-card">
+          <p className="small">{needSignIn} Signing in also saves your work to the cloud.</p>
+          <div className="inline-row">
+            <button type="button" className="btn btn-primary" onClick={onSignIn}>
+              Sign in
             </button>
-            <button type="button" className="btn btn-quiet" onClick={() => setAskCode(null)}>
+            <button type="button" className="btn btn-quiet" onClick={() => setNeedSignIn(null)}>
               Cancel
             </button>
           </div>
-        </form>
+        </div>
       )}
 
       {aiError && <p className="error small">{aiError}</p>}

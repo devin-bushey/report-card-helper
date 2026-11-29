@@ -7,9 +7,10 @@ import Settings from './components/Settings';
 import StudentList from './components/StudentList';
 import SubjectTabs from './components/SubjectTabs';
 import {
-  STORAGE_KEY, getComment, hasSeenWelcome, markWelcomeSeen, getLevel, getStatus, loadData, loadPasscode,
-  parseData, requestPersistentStorage, saveData, savePasscode, setComment, setDone, setLevel,
+  STORAGE_KEY, forgetOldPasscode, getComment, hasSeenWelcome, markWelcomeSeen, getLevel, getStatus, loadData,
+  parseData, requestPersistentStorage, saveData, setComment, setDone, setLevel,
 } from './store';
+import { useCloudSync, type SyncStatus } from './useCloudSync';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
 import { copyComment as copyFormatted } from './writeUp';
 import { findLevel, type AppData, type Subject } from './types';
@@ -28,17 +29,18 @@ export default function App() {
   const [view, setView] = useState<'write' | 'settings'>('write');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>();
   const [selectedStudentId, setSelectedStudentId] = useState<string>();
-  const [passcode, setPasscode] = useState(loadPasscode);
   const [saveError, setSaveError] = useState(false);
   const [toast, setToast] = useState<{ text: string; error: boolean; at: number } | null>(null);
   const [showWelcome, setShowWelcome] = useState(() => !hasSeenWelcome());
 
   const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), []);
 
-  // Save on every change.
+  const cloud = useCloudSync(data, setData);
+
+  // Save on every change. The cloud copy follows a moment later.
   useEffect(() => {
     try {
-      saveData(data);
+      if (saveData(data)) cloud.changed();
       setSaveError(false);
     } catch (err) {
       console.error('Could not save', err);
@@ -49,6 +51,7 @@ export default function App() {
   // Keep tabs in sync if the app is open in more than one tab.
   useEffect(() => {
     requestPersistentStorage();
+    forgetOldPasscode();
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return;
       try {
@@ -183,6 +186,7 @@ export default function App() {
             </span>
           </div>
         )}
+        <SyncBadge status={cloud.status} onClick={() => setView('settings')} />
         <nav className="views">
           <button type="button" className={`view ${view === 'write' ? 'view-active' : ''}`} onClick={() => setView('write')}>
             Write
@@ -200,16 +204,31 @@ export default function App() {
         <div className="banner banner-error">Your changes could not be saved in this browser. Copy any comments you need now.</div>
       )}
 
+      {cloud.conflict && (
+        <div className="banner banner-conflict">
+          <span>
+            This device and the cloud both have changes. The cloud copy was saved{' '}
+            {new Date(cloud.conflict.updatedAt).toLocaleString()}. Which one do you want to keep?
+          </span>
+          <span className="banner-actions">
+            <button type="button" className="btn" onClick={() => cloud.resolve('cloud')}>
+              Use the cloud copy
+            </button>
+            <button type="button" className="btn" onClick={() => cloud.resolve('device')}>
+              Keep this device's
+            </button>
+          </span>
+        </div>
+      )}
+
       {view === 'settings' ? (
         <main className="main">
           <Settings
             data={data}
             update={update}
-            passcode={passcode}
-            onPasscodeChange={(code) => {
-              setPasscode(code);
-              savePasscode(code);
-            }}
+            email={cloud.email}
+            needsPassword={cloud.needsPassword}
+            onSignOut={cloud.signOutHere}
           />
         </main>
       ) : (
@@ -242,11 +261,7 @@ export default function App() {
                   comment={comment}
                   level={getLevel(data, student.id, subject.id)}
                   charLimit={data.settings.charLimit}
-                  passcode={passcode}
-                  onPasscodeChange={(code) => {
-                    setPasscode(code);
-                    savePasscode(code);
-                  }}
+                  onSignIn={() => setView('settings')}
                   aiStyle={data.settings.aiStyle}
                   onChange={setCurrentComment}
                   status={getStatus(data, student.id, subject)}
@@ -291,5 +306,26 @@ export default function App() {
         {toast && <div className={`toast ${toast.error ? 'toast-error' : ''}`}>{toast.text}</div>}
       </div>
     </div>
+  );
+}
+
+const SYNC_LABELS: Record<SyncStatus, string> = {
+  off: '',
+  'signed-out': 'Saved on this device',
+  syncing: 'Saving…',
+  saved: 'Saved',
+  offline: 'Offline, saved on this device',
+  error: 'Cloud save failed, saved on this device',
+  conflict: 'Choose a version',
+};
+
+/** Shows where the work is saved. Click to open the account settings. */
+function SyncBadge({ status, onClick }: { status: SyncStatus; onClick: () => void }) {
+  if (status === 'off') return null;
+  const warn = status === 'offline' || status === 'error' || status === 'conflict';
+  return (
+    <button type="button" className={`sync ${warn ? 'sync-warn' : ''}`} onClick={onClick} title="Account and cloud save">
+      {SYNC_LABELS[status]}
+    </button>
   );
 }

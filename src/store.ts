@@ -24,10 +24,15 @@ export function loadData(): AppData {
   }
 }
 
-/** Saves to the browser. Skips the write when nothing changed (avoids echo between tabs). */
-export function saveData(data: AppData): void {
+/**
+ * Saves to the browser. Skips the write when nothing changed (avoids echo between tabs).
+ * Returns true when it wrote, meaning this tab made a change.
+ */
+export function saveData(data: AppData): boolean {
   const json = JSON.stringify(data);
-  if (localStorage.getItem(STORAGE_KEY) !== json) localStorage.setItem(STORAGE_KEY, json);
+  if (localStorage.getItem(STORAGE_KEY) === json) return false;
+  localStorage.setItem(STORAGE_KEY, json);
+  return true;
 }
 
 /** Asks the browser not to clear our storage when space runs low. */
@@ -35,8 +40,8 @@ export function requestPersistentStorage(): void {
   navigator.storage?.persist?.().catch(() => {});
 }
 
-export const loadPasscode = () => localStorage.getItem(PASSCODE_KEY) ?? '';
-export const savePasscode = (code: string) => localStorage.setItem(PASSCODE_KEY, code);
+/** The old shared AI passcode. Sign-in replaced it. */
+export const forgetOldPasscode = () => localStorage.removeItem(PASSCODE_KEY);
 
 /** Whether the welcome guide has been shown in this browser. Kept apart from the comment data. */
 export const hasSeenWelcome = () => localStorage.getItem(WELCOMED_KEY) === '1';

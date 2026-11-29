@@ -16,7 +16,7 @@ A simple web app for writing report card comments. Built for a Grade 2/3 French 
 
 ## Privacy
 
-All data stays in the teacher's browser (localStorage). There is no login and no database.
+Data saves in the browser (localStorage) first. Signed-in teachers also get a cloud copy in Supabase, so it works across devices.
 
 The AI buttons send only the comment text. The student's name is replaced with `[Student]` before it leaves the browser and put back after.
 
@@ -46,6 +46,13 @@ Pushing to `main` deploys to Netlify. In Netlify site settings, set these enviro
 | --- | --- |
 | `OPENAI_API_KEY` | OpenAI API key. Set a monthly budget in the OpenAI dashboard. |
 | `OPENAI_MODEL` | Optional. Defaults to `gpt-6.2-sol`. |
-| `APP_PASSCODE` | Shared passcode the teacher enters once in Settings. Stops strangers using the AI. |
+| `VITE_SUPABASE_URL` | Supabase project URL. |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anon key. Public; row level security keeps each teacher's data private. |
 
-The app works without these. Only the AI buttons need them.
+Without the Supabase vars the app saves in the browser only, and the AI buttons are off.
+
+## Accounts
+
+Sign-ups are off in Supabase. Teachers press "Request access" in Settings, which sends a Netlify form. Turn on form
+detection in Netlify and add an email notification for the `access-request` form. To approve someone, go to
+Supabase, Authentication, Users, and click "Invite user" with their email.

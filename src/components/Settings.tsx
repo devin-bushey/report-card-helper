@@ -6,6 +6,7 @@ import {
 import { MAX_STYLE_CHARS } from '../ai';
 import { DEFAULT_AI_STYLE } from '../seed';
 import type { AppData, Pronouns } from '../types';
+import Account from './Account';
 import AddStudents from './AddStudents';
 import ClassWriteUp from './ClassWriteUp';
 import ConfirmButton from './ConfirmButton';
@@ -13,15 +14,23 @@ import ConfirmButton from './ConfirmButton';
 interface Props {
   data: AppData;
   update: (fn: (d: AppData) => AppData) => void;
-  passcode: string;
-  onPasscodeChange: (code: string) => void;
+  email: string | undefined;
+  needsPassword: boolean;
+  onSignOut: () => Promise<string | null>;
 }
 
-export default function Settings({ data, update, passcode, onPasscodeChange }: Props) {
+export default function Settings({ data, update, email, needsPassword, onSignOut }: Props) {
   const [newSubject, setNewSubject] = useState('');
 
   return (
     <div className="settings">
+      <Section
+        title="Account"
+        intro="Sign in to save your work to the cloud and use it on more than one device. Your data is stored in Canada and only your account can open it."
+      >
+        <Account email={email} needsPassword={needsPassword} onSignOut={onSignOut} />
+      </Section>
+
       <Section
         title="Students"
         intro={
@@ -165,19 +174,10 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
         intro={
           <>
             Polish and Shorten send only the comment text. The student's name is swapped for "[Student]" first, so names
-            never leave this computer.
+            are never sent to the AI. You need to be signed in to use them.
           </>
         }
       >
-        <label className="field">
-          <span>Passcode</span>
-          <input
-            type="password"
-            value={passcode}
-            onChange={(e) => onPasscodeChange(e.target.value)}
-            autoComplete="off"
-          />
-        </label>
         <label className="field field-wide">
           <span>Style notes</span>
           <textarea

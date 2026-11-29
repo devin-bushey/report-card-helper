@@ -59,7 +59,8 @@ export default function Welcome({ onClose }: Props) {
         student · <kbd>{ALT}</kbd> <kbd>←</kbd> <kbd>→</kbd> change subject.
       </p>
       <p className="small muted">
-        Everything is saved in this browser only. Edit the comment bank with ✎ Edit, and start a new term in Settings.
+        Your work is saved in this browser. Sign in under Settings to also save it to the cloud and use the AI. Edit
+        the comment bank with ✎ Edit.
       </p>
 
       <div className="welcome-foot">

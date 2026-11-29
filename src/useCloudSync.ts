@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { backUp, clearMeta, CloudError, loadCloud, loadMeta, saveCloud, saveMeta, type CloudCopy } from './cloud';
+import { createSeedData } from './seed';
+import { saveData } from './store';
+import { needsPassword, onSession, signOut, supabase } from './supabase';
+import type { AppData } from './types';
+
+export type SyncStatus = 'off' | 'signed-out' | 'syncing' | 'saved' | 'offline' | 'error' | 'conflict';
+
+const SAVE_DELAY_MS = 2000;
+const RETRY_MS = 30000;
+
+/** JSON with sorted keys. Postgres reorders keys, so plain JSON.stringify can't compare copies. */
+function stable(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
+}
+
+/**
+ * Keeps this device's data and the signed-in teacher's cloud copy the same. localStorage is
+ * still the first save; the cloud follows a moment later.
+ */
+export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [status, setStatus] = useState<SyncStatus>(supabase ? 'signed-out' : 'off');
+  const [conflict, setConflict] = useState<CloudCopy | null>(null);
+
+  const userId = session?.user.id;
+  const userRef = useRef(userId);
+  userRef.current = userId;
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const conflictRef = useRef(conflict);
+  conflictRef.current = conflict;
+  const busy = useRef(false);
+  const signingOut = useRef(false);
+  const again = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => onSession(setSession), []);
+
+  /** Puts cloud data on this device without counting it as a local change. */
+  const applyCopy = useCallback(
+    (copy: CloudCopy, uid: string) => {
+      saveData(copy.data);
+      saveMeta({ userId: uid, rev: copy.rev, dirty: false });
+      setData(copy.data);
+    },
+    [setData],
+  );
+
+  const sync = useCallback(async () => {
+    const uid = userRef.current;
+    clearTimeout(timer.current);
+    if (!uid || conflictRef.current || signingOut.current) return;
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
+    busy.current = true;
+    setStatus('syncing');
+    try {
+      const local = dataRef.current;
+      const saved = loadMeta();
+      // A device that never synced with this account: anything with students is worth keeping.
+      const meta = saved?.userId === uid ? saved : { userId: uid, rev: 0, dirty: local.students.length > 0 };
+
+      const pushed = (rev: number) => {
+        const changedSince = dataRef.current !== local;
+        saveMeta({ userId: uid, rev, dirty: changedSince });
+        if (changedSince) again.current = true;
+        setStatus(changedSince ? 'syncing' : 'saved');
+      };
+
+      if (meta.dirty && meta.rev > 0) {
+        const rev = await saveCloud(local, meta.rev);
+        if (rev !== null) return pushed(rev);
+      }
+      const cloud = await loadCloud();
+      if (!cloud) {
+        const rev = await saveCloud(local, 0);
+        if (rev === null) again.current = true;
+        else pushed(rev);
+        return;
+      }
+      if (cloud.rev === meta.rev && !meta.dirty) {
+        setStatus('saved');
+      } else if (stable(cloud.data) === stable(local)) {
+        saveMeta({ userId: uid, rev: cloud.rev, dirty: false });
+        setStatus('saved');
+      } else if (!meta.dirty) {
+        applyCopy(cloud, uid);
+        setStatus('saved');
+      } else {
+        setConflict(cloud);
+        setStatus('conflict');
+      }
+    } catch (err) {
+      console.error('Cloud sync failed', err);
+      setStatus(err instanceof CloudError && err.message === 'Offline' ? 'offline' : 'error');
+      timer.current = setTimeout(() => void sync(), RETRY_MS);
+    } finally {
+      busy.current = false;
+      if (again.current) {
+        again.current = false;
+        timer.current = setTimeout(() => void sync(), 0);
+      }
+    }
+  }, [applyCopy]);
+
+  // Sync on sign-in, and show the right status on sign-out.
+  useEffect(() => {
+    if (userId) void sync();
+    else setStatus(supabase ? 'signed-out' : 'off');
+  }, [userId, sync]);
+
+  // Save before the tab is hidden, check for other devices' changes when it comes back, retry when online.
+  useEffect(() => {
+    const onVisible = () => void sync();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, [sync]);
+
+  /** Call after this tab saved a change of its own. */
+  const changed = useCallback(() => {
+    const uid = userRef.current;
+    if (!uid) return;
+    const meta = loadMeta();
+    if (meta?.userId === uid) saveMeta({ ...meta, dirty: true });
+    // Show "Saving…" right away, so the header never says Saved while a change is waiting.
+    if (!conflictRef.current) setStatus('syncing');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void sync(), SAVE_DELAY_MS);
+  }, [sync]);
+
+  /** Settles a conflict. The copy not chosen is kept as a backup in this browser. */
+  const resolve = (keep: 'cloud' | 'device') => {
+    const uid = userRef.current;
+    if (!conflict || !uid) return;
+    if (keep === 'cloud') {
+      backUp(dataRef.current);
+      applyCopy(conflict, uid);
+    } else {
+      backUp(conflict.data);
+      saveMeta({ userId: uid, rev: conflict.rev, dirty: true });
+    }
+    conflictRef.current = null;
+    setConflict(null);
+    void sync();
+  };
+
+  /** Signs out and removes the data from this device. Refuses if the cloud is missing changes. */
+  const signOutHere = async (): Promise<string | null> => {
+    if (loadMeta()?.dirty || busy.current) return "Some changes haven't reached the cloud yet. Try again in a moment.";
+    // Clear this device first, so the signed-out screen never shows the old class.
+    signingOut.current = true;
+    clearTimeout(timer.current);
+    clearMeta();
+    const fresh = createSeedData();
+    saveData(fresh);
+    setData(fresh);
+    try {
+      await signOut();
+    } finally {
+      signingOut.current = false;
+    }
+    return null;
+  };
+
+  return { email: session?.user.email, needsPassword: needsPassword(session), status, conflict, resolve, changed, signOutHere };
+}

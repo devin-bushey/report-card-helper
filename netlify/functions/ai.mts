@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { timingSafeEqual } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
 
 export const config = { path: '/api/ai' };
 
@@ -59,21 +59,25 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
 
-function passcodeMatches(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+/** True when the request carries a valid Supabase session. Only invited teachers have accounts. */
+async function isSignedIn(req: Request, url: string, anonKey: string): Promise<boolean> {
+  const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
+  if (!token) return false;
+  const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
+  const { data, error } = await supabase.auth.getUser(token);
+  return !error && Boolean(data.user);
 }
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
-  const expected = process.env.APP_PASSCODE;
-  if (!expected || !process.env.OPENAI_API_KEY) {
-    return json({ error: 'AI is not set up yet. Add OPENAI_API_KEY and APP_PASSCODE in Netlify.' }, 503);
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey || !process.env.OPENAI_API_KEY) {
+    return json({ error: 'AI is not set up yet. Add OPENAI_API_KEY and the Supabase settings in Netlify.' }, 503);
   }
-  if (!passcodeMatches(req.headers.get('x-app-passcode') ?? '', expected)) {
-    return json({ error: 'Wrong passcode. Check it in Settings.' }, 401);
+  if (!(await isSignedIn(req, supabaseUrl, supabaseKey))) {
+    return json({ error: 'Please sign in again to use Polish and Shorten.' }, 401);
   }
 
   let body: { action?: unknown; text?: unknown; charLimit?: unknown; pronouns?: unknown; style?: unknown; note?: unknown };

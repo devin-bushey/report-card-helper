@@ -119,10 +119,10 @@ export default function AskAi({
         <div className="chat">
           {messages.map((m, i) =>
             m.role === 'user' ? (
-              <p key={i} className="chat-user">{m.text}</p>
+              <p key={i} className="chat-bubble chat-bubble-user">{m.text}</p>
             ) : (
               <div key={i} className="chat-ai">
-                {m.text && <p className="chat-reply">{m.text}</p>}
+                {m.text && <p className="chat-bubble chat-bubble-ai">{m.text}</p>}
                 {m.edits && m.edits.length > 0 && (
                   <AiSuggestions
                     suggestions={m.edits}
@@ -155,9 +155,10 @@ export default function AskAi({
             ),
           )}
           {busy && (
-            <p className="ai-status small" role="status">
-              <span className="spinner" aria-hidden="true" />
-              Thinking…
+            <p className="chat-bubble chat-bubble-ai chat-typing" role="status" aria-label="Thinking">
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
             </p>
           )}
           <div ref={endRef} />
@@ -177,7 +178,7 @@ export default function AskAi({
       {error && <p className="error small">{error}</p>}
 
       <form
-        className="inline-row"
+        className="chat-input"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
@@ -190,8 +191,8 @@ export default function AskAi({
           placeholder={busy && messages.length === 0 ? 'Thinking…' : 'Ask for ideas or changes, e.g. how can I improve the formatting?'}
           aria-label="Ask the AI"
         />
-        <button type="submit" className="btn btn-small" disabled={busy || !input.trim()}>
-          Send
+        <button type="submit" className="chat-send" disabled={busy || !input.trim()} aria-label="Send" title="Send">
+          ↑
         </button>
       </form>
 

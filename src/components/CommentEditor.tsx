@@ -272,6 +272,25 @@ export default function CommentEditor({
 
       <div className="ai-panel">
         <div className="ai-row">
+          <span className="ai-row-label">Ask</span>
+          <div className="ai-row-body">
+            <AskAi
+              studentName={student.name}
+              pronouns={student.pronouns}
+              subjectName={subject.name}
+              levelLabel={levelLabel}
+              comment={comment}
+              aiStyle={aiStyle}
+              onAdd={(sentence) => edit(appendLine(comment, sentence))}
+              onUseAiText={applyAiText}
+              onFind={findInBox}
+              undoCount={undoCount}
+              onSignIn={onSignIn}
+            />
+          </div>
+        </div>
+
+        <div className="ai-row">
           <span className="ai-row-label">Improve</span>
           <div className="ai-row-body">
             <div className="ai-tools">
@@ -392,30 +411,8 @@ export default function CommentEditor({
 
           </div>
         </div>
-
-        <div className="ai-row">
-          <span className="ai-row-label">Ask</span>
-          <div className="ai-row-body">
-            <AskAi
-              studentName={student.name}
-              pronouns={student.pronouns}
-              subjectName={subject.name}
-              levelLabel={levelLabel}
-              comment={comment}
-              aiStyle={aiStyle}
-              onAdd={(sentence) => edit(appendLine(comment, sentence))}
-              onUseAiText={applyAiText}
-              onFind={findInBox}
-              undoCount={undoCount}
-              onSignIn={onSignIn}
-            />
-          </div>
-        </div>
       </div>
 
-      <p className="muted small shortcuts">
-        <kbd>{MOD}</kbd> <kbd>Enter</kbd> copy and go to next · <kbd>{ALT}</kbd> <kbd>↑</kbd> <kbd>↓</kbd> change student · <kbd>{ALT}</kbd> <kbd>←</kbd> <kbd>→</kbd> change subject
-      </p>
     </section>
   );
 }

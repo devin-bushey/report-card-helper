@@ -163,13 +163,24 @@ export default function CommentEditor({
   };
 
   // The box grows with the comment, up to a limit set in CSS, so long comments need less scrolling.
+  // Once the teacher drags the corner to resize it, their height wins.
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  const manualHeight = useRef(false);
   useLayoutEffect(() => {
     const box = boxRef.current;
-    if (!box) return;
+    if (!box || manualHeight.current) return;
     box.style.height = 'auto';
     box.style.height = `${box.scrollHeight + 2}px`;
   }, [comment]);
+  // Grabbing the resize handle in the bottom right corner lifts the size limits.
+  const onBoxPointerDown = (e: React.PointerEvent<HTMLTextAreaElement>) => {
+    const box = e.currentTarget;
+    const rect = box.getBoundingClientRect();
+    if (manualHeight.current || rect.bottom - e.clientY > 20 || rect.right - e.clientX > 20) return;
+    box.style.height = `${box.offsetHeight}px`;
+    manualHeight.current = true;
+    box.classList.add('comment-box-manual');
+  };
 
   const levelLabel = subject.graded ? findLevel(level)?.label ?? '' : '';
 
@@ -214,6 +225,7 @@ export default function CommentEditor({
         value={comment}
         onChange={(e) => edit(e.target.value)}
         onKeyDown={onBoxKeyDown}
+        onPointerDown={onBoxPointerDown}
         placeholder="Click lines on the right to build the comment, or type here."
         aria-label={`${subject.name} comment for ${student.name}`}
       />

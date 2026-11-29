@@ -166,7 +166,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .editor-head { display: flex; align-items: center; gap: 6px; }
 .editor-title { flex: 1; margin: 0; text-align: center; }
 /* Grows with the comment (set in CommentEditor), then scrolls, so the buttons stay near. */
-.comment-box { width: 100%; min-height: 440px; max-height: 70vh; overflow-y: auto; resize: none; padding: 12px; line-height: 1.6; }
+.comment-box { width: 100%; min-height: 440px; max-height: 70vh; overflow-y: auto; resize: vertical; padding: 12px; line-height: 1.6; }
+.comment-box.comment-box-manual { min-height: 120px; max-height: none; }
 .editor-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .count { font-size: 13px; color: var(--muted); }
 .count-bar { height: 3px; margin-top: -6px; border-radius: 999px; background: var(--border); overflow: hidden; }

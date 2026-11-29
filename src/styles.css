@@ -63,7 +63,6 @@ kbd {
 .welcome-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
 .credit { margin: 0; }
 .footer { padding: 12px 24px 20px; text-align: center; border-top: 1px solid var(--border); }
-.coffee-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); white-space: nowrap; }
 /* Wide: two columns so it fits without scrolling. */
 @media (min-width: 720px) {
   .welcome-steps { grid-template-columns: 1fr 1fr; column-gap: 28px; row-gap: 12px; }

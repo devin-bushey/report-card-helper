@@ -313,3 +313,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 @media (max-width: 760px) {
   .settings-section { grid-template-columns: 1fr; gap: 10px; }
 }
+
+/* Backup */
+.backup-actions, .backup-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.backup-card { border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
+.backup-card p { margin: 0; }

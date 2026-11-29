@@ -7,6 +7,7 @@ import { MAX_STYLE_CHARS } from '../ai';
 import { DEFAULT_AI_STYLE } from '../seed';
 import type { AppData, Pronouns } from '../types';
 import AddStudents from './AddStudents';
+import Backup from './Backup';
 import ClassWriteUp from './ClassWriteUp';
 import ConfirmButton from './ConfirmButton';
 
@@ -203,6 +204,12 @@ export default function Settings({ data, update, passcode, onPasscodeChange }: P
         </div>
       </Section>
 
+      <Section
+        title="Backup"
+        intro="Your work is saved in this browser only. Download a backup now and then, and before clearing your browser or switching computers."
+      >
+        <Backup data={data} update={update} />
+      </Section>
     </div>
   );
 }

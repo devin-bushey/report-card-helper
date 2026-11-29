@@ -122,6 +122,7 @@ kbd {
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); color: #fff; }
 .btn-quiet { border-color: transparent; background: transparent; color: var(--muted); }
 .btn-small { padding: 3px 8px; font-size: 13px; }
+.btn-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
 /* Gentle hover and state changes. */
 .btn, .tab, .view, .student, .bank-item, .level, .status, .done-toggle {
@@ -175,8 +176,23 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .editor-head { display: flex; align-items: center; gap: 6px; }
 .editor-title { flex: 1; margin: 0; text-align: center; }
 /* Grows with the comment (set in CommentEditor), then scrolls, so the buttons stay near. */
-.comment-box { width: 100%; min-height: 360px; max-height: 70vh; overflow-y: auto; resize: vertical; padding: 12px; line-height: 1.6; }
+/* Sits on the top right corner of the comment box. */
+.box-tools { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: -6px; }
+.comment-box {
+  display: flex; flex-direction: column; width: 100%; min-height: 360px; max-height: 70vh; overflow-y: auto; resize: vertical;
+  border: 1px solid var(--border); border-radius: 8px; background: #fff; line-height: 1.6;
+}
 .comment-box.comment-box-manual { min-height: 60px; max-height: none; }
+.comment-box:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The text area fills the box, so a click anywhere in it puts the cursor in. */
+.comment-box > div { flex: 1; display: flex; flex-direction: column; }
+.comment-text { flex: 1; padding: 12px; outline: none; white-space: pre-wrap; overflow-wrap: break-word; }
+.comment-text p { margin: 0; }
+.comment-text ul { margin: 0; padding-left: 1.4em; }
+.comment-text strong { font-weight: 700; }
+.comment-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none;
+}
 .editor-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .count { font-size: 13px; color: var(--muted); }
 
@@ -188,7 +204,6 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .level:hover { border-color: var(--accent); color: var(--accent); }
 .level-active, .level-active:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 
-.foot-left { display: flex; align-items: center; gap: 10px; }
 .done-toggle {
   border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 6px 12px;
   font: inherit; color: var(--text); cursor: pointer; white-space: nowrap;

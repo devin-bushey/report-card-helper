@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ClassWriteUp from './components/ClassWriteUp';
 import Welcome from './components/Welcome';
 import CommentBank from './components/CommentBank';
-import CommentEditor, { COMMENT_BOX_ID } from './components/CommentEditor';
+import CommentEditor from './components/CommentEditor';
+import { COMMENT_BOX_ID, focusCommentBox } from './components/CommentBox';
 import Settings from './components/Settings';
 import SignInPage from './components/SignInPage';
 import StudentList from './components/StudentList';
@@ -15,15 +16,6 @@ import { useCloudSync, type SyncStatus } from './useCloudSync';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
 import { copyComment as copyFormatted } from './writeUp';
 import { findLevel, type AppData, type Subject } from './types';
-
-/** Puts the cursor back at the end of the comment box after it changes student. */
-function focusCommentBox() {
-  requestAnimationFrame(() => {
-    const box = document.getElementById(COMMENT_BOX_ID) as HTMLTextAreaElement | null;
-    box?.focus();
-    box?.setSelectionRange(box.value.length, box.value.length);
-  });
-}
 
 export default function App() {
   const [data, setData] = useState<AppData>(loadData);

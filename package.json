@@ -11,6 +11,15 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
+    "@tiptap/extension-bold": "^3.35.1",
+    "@tiptap/extension-document": "^3.35.1",
+    "@tiptap/extension-hard-break": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extension-paragraph": "^3.35.1",
+    "@tiptap/extension-text": "^3.35.1",
+    "@tiptap/extensions": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
     "openai": "^7.65.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

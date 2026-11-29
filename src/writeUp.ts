@@ -1,5 +1,5 @@
 import { getComment, getLevel } from './store';
-import { isBullet, isLabel, stripBullet } from './text';
+import { boldRuns, isBullet, isLabel, stripBold, stripBullet } from './text';
 import { findLevel, type AppData } from './types';
 
 export interface StudentWriteUp {
@@ -27,19 +27,25 @@ const heading = (p: StudentWriteUp['parts'][number]) => (p.level ? `${p.subject}
 
 export function writeUpText(students: StudentWriteUp[]): string {
   return students
-    .map((s) => [s.name, ...s.parts.map((p) => [heading(p), p.text].filter(Boolean).join('\n'))].join('\n\n'))
+    .map((s) => [s.name, ...s.parts.map((p) => [heading(p), stripBold(p.text)].filter(Boolean).join('\n'))].join('\n\n'))
     .join('\n\n\n');
 }
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** One comment as HTML: list items become real bullets and short labels ("Writing:") are bold. */
+/** One line as HTML, with **bold** text in <strong>. */
+const lineHtml = (line: string) =>
+  boldRuns(line)
+    .map((r) => (r.bold ? `<strong>${escapeHtml(r.text)}</strong>` : escapeHtml(r.text)))
+    .join('');
+
+/** One comment as HTML: list items become real bullets, **bold** text and short labels ("Writing:") are bold. */
 export function commentHtml(text: string): string {
   const out: string[] = [];
   let items: string[] = [];
   let blank = false;
   const flushList = () => {
-    if (items.length) out.push(`<ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`);
+    if (items.length) out.push(`<ul>${items.map((i) => `<li>${lineHtml(i)}</li>`).join('')}</ul>`);
     items = [];
   };
   for (const raw of text.split('\n')) {
@@ -57,7 +63,7 @@ export function commentHtml(text: string): string {
       continue;
     }
     blank = false;
-    out.push(isLabel(line) ? `<p><strong>${escapeHtml(line)}</strong></p>` : `<p>${escapeHtml(line)}</p>`);
+    out.push(isLabel(line) ? `<p><strong>${escapeHtml(stripBold(line))}</strong></p>` : `<p>${lineHtml(line)}</p>`);
   }
   flushList();
   return out.join('');
@@ -96,4 +102,4 @@ export async function copyRich(text: string, html: string): Promise<void> {
 
 export const copyWriteUp = (students: StudentWriteUp[]) => copyRich(writeUpText(students), writeUpHtml(students));
 
-export const copyComment = (text: string) => copyRich(text, commentHtml(text));
+export const copyComment = (text: string) => copyRich(stripBold(text), commentHtml(text));

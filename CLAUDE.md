@@ -9,6 +9,7 @@ Keep it simple. Invited teachers sign in; each has their own data. Access reques
 ## Layout
 - `src/store.ts`: pure functions that take and return `AppData`, plus localStorage load/save. Put new data changes here.
 - `src/text.ts`: `{name}` filling, adding/removing lines, name anonymizing for the AI.
+- Comments are saved as plain text: one line per row, `• ` starts a bullet, `**text**` is bold. `src/components/CommentBox.tsx` is the Tiptap editor that shows them formatted. `src/richText.ts` converts between the text and the editor. Everything else (AI, bank, copy) works on the text.
 - `src/seed.ts`: default subjects and starter comment lines.
 - `src/supabase.ts`: Supabase client and sign-in. `src/cloud.ts`: load/save the cloud row with a `rev` check. Saves send only changed top-level keys through the `save_data` Postgres function. `src/useCloudSync.ts`: keeps localStorage and the cloud in step, and handles conflicts.
 - `netlify/functions/ai.mts`: OpenAI calls. Checks the Supabase session. Actions: `polish` (sentence edits as JSON, optional one-click tone), `shorten` (whole comment) and `chat` (Ask AI ideas, never edits the comment). Fixed rules live in `EDIT_SYSTEM` and `CHAT_SYSTEM`. Tone lives in the teacher's editable style notes (default: `DEFAULT_AI_STYLE` in `src/seed.ts`), added after the rules.

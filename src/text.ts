@@ -5,7 +5,8 @@ const NAME_TOKEN = /\{name\}/gi;
 /** Hidden cap on comment length, so a huge paste can't bloat the saved data. */
 export const MAX_COMMENT_WORDS = 5000;
 
-export const countWords = (text: string) => text.match(/\S+/g)?.length ?? 0;
+/** Bullet marks and lone ** markers are not words. */
+export const countWords = (text: string) => text.match(/\S+/g)?.filter((w) => !/^[-•*]+$/.test(w)).length ?? 0;
 
 /** Cuts the text after MAX_COMMENT_WORDS words. */
 export function capWords(text: string): string {
@@ -111,34 +112,23 @@ export function parseNames(text: string): string[] {
     .filter(Boolean);
 }
 
-/**
- * Enter on a list item starts the next item. Enter on an empty item ends the list.
- * Returns null when the cursor is not on a list item, so Enter works as usual.
- */
-export function continueList(text: string, caret: number): { text: string; caret: number } | null {
-  const lineStart = text.lastIndexOf('\n', caret - 1) + 1;
-  const line = text.slice(lineStart, caret);
-  const marker = BULLET_START.exec(line)?.[0];
-  if (!marker) return null;
-  if (!line.slice(marker.length).trim()) {
-    return { text: text.slice(0, lineStart) + text.slice(caret), caret: lineStart };
-  }
-  return { text: `${text.slice(0, caret)}\n${marker}${text.slice(caret)}`, caret: caret + 1 + marker.length };
-}
+/** Bold text is saved **like this** and becomes real bold when copied. */
+const BOLD_RUN = /\*\*(.+?)\*\*/g;
 
-/** Turns the selected lines into list items, or back into plain lines if they already all are. */
-export function toggleList(text: string, start: number, end: number): { text: string; start: number; end: number } {
-  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  const stop = end > start && text[end - 1] === '\n' ? end - 1 : end;
-  const lineEnd = text.indexOf('\n', stop) === -1 ? text.length : text.indexOf('\n', stop);
-  const lines = text.slice(lineStart, lineEnd).split('\n');
-  const filled = lines.filter((l) => l.trim());
-  const allItems = filled.length > 0 && filled.every(isBullet);
-  const block =
-    filled.length === 0
-      ? BULLET
-      : lines.map((l) => (!l.trim() ? l : allItems ? stripBullet(l) : isBullet(l) ? l : BULLET + l.trimStart())).join('\n');
-  return { text: text.slice(0, lineStart) + block + text.slice(lineEnd), start: lineStart, end: lineStart + block.length };
+/** The comment without bold markers, for places that only take plain text. */
+export const stripBold = (text: string) => text.replace(BOLD_RUN, '$1');
+
+/** Splits a line into plain and bold runs. */
+export function boldRuns(line: string): { text: string; bold: boolean }[] {
+  const runs: { text: string; bold: boolean }[] = [];
+  let at = 0;
+  for (const m of line.matchAll(BOLD_RUN)) {
+    if (m.index > at) runs.push({ text: line.slice(at, m.index), bold: false });
+    runs.push({ text: m[1], bold: true });
+    at = m.index + m[0].length;
+  }
+  if (at < line.length) runs.push({ text: line.slice(at), bold: false });
+  return runs;
 }
 
 /** Replaces the first copy of `from`. Returns null when it isn't there, e.g. after the teacher retyped it. */

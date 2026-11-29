@@ -35,7 +35,8 @@ const CONTEXT = `You help an elementary teacher in Greater Victoria, British Col
 const SHARED_RULES = `- The student is written as ${PLACEHOLDER}. Keep ${PLACEHOLDER} exactly as written and never invent a name.
 - Keep BC reporting terms exactly as written: the proficiency levels (Emerging, Developing, Proficient, Extending) and competency names (for example Communication, Thinking, Personal and Social).
 - Keep French words and phrases exactly as written (for example "Je suis fière de toi.").
-- Use Canadian spelling.`;
+- Use Canadian spelling.
+- Text between ** and ** is bold. Keep the ** markers around the same words, and do not add new ones.`;
 
 const EDIT_SYSTEM = `${CONTEXT} You edit the teacher's comments.
 

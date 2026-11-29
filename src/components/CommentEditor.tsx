@@ -1,16 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useState } from 'react';
 import { MAX_NOTE_CHARS, NotSignedInError, polishSuggestions, shortenComment, TONES, type Tone } from '../ai';
-import { appendLine, continueList, countWords, replaceOnce, toggleList } from '../text';
+import { appendLine, countWords, replaceOnce } from '../text';
 import { findLevel, LEVELS, type CommentList, type Level, type Status, type Student, type Subject } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
 import AskAi from './AskAi';
 import { SuggestBankLines } from './BankLines';
 import { loadAiToolsOpen, saveAiToolsOpen } from '../store';
+import CommentBox, { selectInCommentBox } from './CommentBox';
 
 const REVIEW_NOTE = 'Nothing changes until you accept it.';
-
-export const COMMENT_BOX_ID = 'comment-box';
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
@@ -126,42 +124,6 @@ export default function CommentEditor({
     setShortened(null);
   };
 
-  /** Selects a sentence in the comment box. */
-  const findInBox = (text: string) => {
-    const box = document.getElementById(COMMENT_BOX_ID) as HTMLTextAreaElement | null;
-    const i = comment.indexOf(text);
-    if (!box || i < 0) return;
-    box.focus();
-    box.setSelectionRange(i, i + text.length);
-  };
-
-
-  /** Applies a list change right away (so fast typing can't race it), then restores the selection. */
-  const applyAndSelect = (box: HTMLTextAreaElement, text: string, start: number, end = start) => {
-    flushSync(() => onChange(text));
-    box.focus();
-    box.setSelectionRange(start, end);
-  };
-
-  const onBoxKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
-    const box = e.currentTarget;
-    if (box.selectionStart !== box.selectionEnd) return;
-    const next = continueList(box.value, box.selectionStart);
-    if (!next) return;
-    e.preventDefault();
-    applyAndSelect(box, next.text, next.caret);
-  };
-
-  const toggleListOnSelection = () => {
-    const box = document.getElementById(COMMENT_BOX_ID) as HTMLTextAreaElement | null;
-    if (!box) return;
-    const hadSelection = box.selectionStart !== box.selectionEnd;
-    const next = toggleList(box.value, box.selectionStart, box.selectionEnd);
-    // With text selected, keep the changed lines selected. Otherwise put the cursor at the end of the line.
-    applyAndSelect(box, next.text, hadSelection ? next.start : next.end, next.end);
-  };
-
   const undoAi = () => {
     if (!canUndo) return;
     onChange(undo.before);
@@ -169,26 +131,6 @@ export default function CommentEditor({
     setUndoCount((n) => n + 1);
     // The changes that were used can be used again.
     setSuggestions((list) => list?.map((s) => (s.status === 'accepted' ? { ...s, status: 'pending' } : s)) ?? null);
-  };
-
-  // The box grows with the comment, up to a limit set in CSS, so long comments need less scrolling.
-  // Once the teacher drags the corner to resize it, their height wins.
-  const boxRef = useRef<HTMLTextAreaElement>(null);
-  const manualHeight = useRef(false);
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    if (!box || manualHeight.current) return;
-    box.style.height = 'auto';
-    box.style.height = `${box.scrollHeight + 2}px`;
-  }, [comment]);
-  // Grabbing the resize handle in the bottom right corner lifts the size limits.
-  const onBoxPointerDown = (e: React.PointerEvent<HTMLTextAreaElement>) => {
-    const box = e.currentTarget;
-    const rect = box.getBoundingClientRect();
-    if (manualHeight.current || rect.bottom - e.clientY > 20 || rect.right - e.clientX > 20) return;
-    box.style.height = `${box.offsetHeight}px`;
-    manualHeight.current = true;
-    box.classList.add('comment-box-manual');
   };
 
   const levelLabel = subject.graded ? findLevel(level)?.label ?? '' : '';
@@ -225,18 +167,11 @@ export default function CommentEditor({
         </div>
       )}
 
-      <textarea
-        id={COMMENT_BOX_ID}
-        ref={boxRef}
-        className="comment-box"
-        lang="en-CA"
-        spellCheck
-        value={comment}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onBoxKeyDown}
-        onPointerDown={onBoxPointerDown}
-        placeholder="Click lines on the right to build the comment, or type here."
-        aria-label={`${subject.name} comment for ${student.name}`}
+      <CommentBox
+        docKey={`${student.id}:${subject.id}`}
+        comment={comment}
+        onChange={onChange}
+        label={`${subject.name} comment for ${student.name}`}
       />
 
       {changed && (
@@ -249,19 +184,7 @@ export default function CommentEditor({
       )}
 
       <div className="editor-foot">
-        <div className="foot-left">
-          <button
-            type="button"
-            className="btn btn-quiet btn-small"
-            // Keep the text selection in the box when clicking.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleListOnSelection}
-            title="Turn the selected lines into a bulleted list, or back"
-          >
-            • List
-          </button>
-          <span className="count">{words} {words === 1 ? 'word' : 'words'}</span>
-        </div>
+        <span className="count">{words} {words === 1 ? 'word' : 'words'}</span>
         <div className="actions">
           {canUndo && (
             <button type="button" className="btn btn-quiet" onClick={undoAi} title="Go back to before the AI changes">
@@ -308,7 +231,7 @@ export default function CommentEditor({
               onSaveToBank={onSaveToBank}
               onAdd={(sentence) => onChange(appendLine(comment, sentence))}
               onUseAiText={applyAiText}
-              onFind={findInBox}
+              onFind={selectInCommentBox}
               undoCount={undoCount}
               onSignIn={onSignIn}
             />
@@ -423,7 +346,7 @@ export default function CommentEditor({
                   suggestions={suggestions}
                   label={suggestionsLabel}
                   comment={comment}
-                  onFind={findInBox}
+                  onFind={selectInCommentBox}
                   onAccept={acceptEdit}
                   onReject={(id) => setStatus([id], 'rejected')}
                   onAcceptAll={acceptAll}

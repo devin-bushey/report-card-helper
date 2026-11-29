@@ -15,6 +15,8 @@ import {
 import { useCloudSync, type SyncStatus } from './useCloudSync';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
 import { copyComment as copyFormatted } from './writeUp';
+import { swapName } from './text';
+import { swapPronouns } from './pronouns';
 import { findLevel, type AppData, type Subject } from './types';
 
 export default function App() {
@@ -143,6 +145,15 @@ export default function App() {
     }
     // Copying into the report card means this comment is finished.
     markDone(thenNext, true);
+  };
+
+  /** Puts this comment in the next unfinished student's box with their name, then goes there. */
+  const copyToNext = () => {
+    if (!student || !subject || !upNext || !comment.trim()) return;
+    const to = upNext;
+    const text = swapPronouns(swapName(comment, student.name, to.name.trim()), student.pronouns, to.pronouns);
+    update((d) => setComment(d, to.id, subject.id, text));
+    setSelectedStudentId(to.id);
   };
 
   /** Marks the current comment done, optionally moves to the next unfinished student, and says so. */
@@ -307,6 +318,8 @@ export default function App() {
                   onDoneChange={(done) => update((d) => setDone(d, student.id, subject.id, done))}
                   onDoneNext={upNext ? () => markDone(true) : undefined}
                   onNextUnfinished={upNext ? () => setSelectedStudentId(upNext.id) : undefined}
+                  copyTarget={upNext && { name: upNext.name, hasComment: !!getComment(data, upNext.id, subject.id).trim() }}
+                  onCopyToNext={copyToNext}
                   onLevelChange={(level) => update((d) => setLevel(d, student.id, subject.id, level))}
                   onCopy={() => copyComment(false)}
                   onPrev={prevStudent ? () => setSelectedStudentId(prevStudent.id) : undefined}

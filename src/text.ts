@@ -66,14 +66,17 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Swaps the student's name for a placeholder so the name is never sent to the AI. */
-export function anonymize(text: string, name: string): string {
-  const trimmed = name.trim();
+/** Replaces every whole-word use of a name. */
+export function swapName(text: string, from: string, to: string): string {
+  const trimmed = from.trim();
   if (!trimmed) return text;
   // Unicode-aware word boundaries so names like "Zoé" or "Anaïs" match.
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(trimmed)}(?![\\p{L}\\p{N}])`, 'gu');
-  return text.replace(pattern, STUDENT_PLACEHOLDER);
+  return text.replace(pattern, () => to);
 }
+
+/** Swaps the student's name for a placeholder so the name is never sent to the AI. */
+export const anonymize = (text: string, name: string) => swapName(text, name, STUDENT_PLACEHOLDER);
 
 export function restoreName(text: string, name: string): string {
   return text.split(STUDENT_PLACEHOLDER).join(name.trim());

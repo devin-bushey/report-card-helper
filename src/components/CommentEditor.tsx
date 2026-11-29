@@ -7,6 +7,7 @@ import AskAi from './AskAi';
 import { SuggestBankLines } from './BankLines';
 import { loadAiToolsOpen, saveAiToolsOpen } from '../store';
 import CommentBox, { selectInCommentBox } from './CommentBox';
+import ConfirmButton from './ConfirmButton';
 
 const REVIEW_NOTE = 'Nothing changes until you accept it.';
 
@@ -36,13 +37,17 @@ interface Props {
   /** Goes to the next unfinished student. Missing when everyone else is done. */
   onNextUnfinished?: () => void;
   onCopy: () => void;
+  /** The next unfinished student, who "Copy to next" fills. Missing when everyone else is done. */
+  copyTarget?: { name: string; hasComment: boolean };
+  /** Puts this comment in the next unfinished student's box with their name, then goes there. */
+  onCopyToNext: () => void;
   onPrev?: () => void;
   onNext?: () => void;
 }
 
 export default function CommentEditor({
   student, subject, comment, level, status, changed, onSignIn, aiStyle, lists, onSaveToBank,
-  onChange, onLevelChange, onDoneChange, onDoneNext, onNextUnfinished, onCopy, onPrev, onNext,
+  onChange, onLevelChange, onDoneChange, onDoneNext, onNextUnfinished, onCopy, copyTarget, onCopyToNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<'polish' | 'shorten' | null>(null);
   /** Which tone chip is running, to show it busy. */
@@ -203,6 +208,22 @@ export default function CommentEditor({
           <button type="button" className="btn" onClick={onCopy} disabled={empty} title={`${MOD}+Enter copies and goes to the next student`}>
             Copy
           </button>
+          {copyTarget && !empty && (() => {
+            const title = `Put this comment in ${copyTarget.name}'s box with ${student.name}'s name and pronouns changed to ${copyTarget.name}'s, then go there`;
+            return copyTarget.hasComment ? (
+              <ConfirmButton
+                className="btn"
+                label="Copy to next →"
+                confirmLabel={`Replace ${copyTarget.name}'s comment?`}
+                title={`${title}. ${copyTarget.name} already has a comment, so this replaces it.`}
+                onConfirm={onCopyToNext}
+              />
+            ) : (
+              <button type="button" className="btn" onClick={onCopyToNext} title={title}>
+                Copy to next →
+              </button>
+            );
+          })()}
           {!done && onDoneNext && (
             <button type="button" className="btn btn-primary" onClick={onDoneNext} title={`Mark done without copying, then go to the next student (${ALT}+Enter)`}>
               Done &amp; next →

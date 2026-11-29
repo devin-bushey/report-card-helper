@@ -17,6 +17,8 @@ const ALT = IS_MAC ? '⌥' : 'Alt';
 
 interface Props {
   student: Student;
+  /** The whole class, for fixing a comment pasted from another student. */
+  classmates: Student[];
   subject: Subject;
   comment: string;
   level: Level | undefined;
@@ -46,7 +48,7 @@ interface Props {
 }
 
 export default function CommentEditor({
-  student, subject, comment, level, status, changed, onSignIn, aiStyle, lists, onSaveToBank,
+  student, classmates, subject, comment, level, status, changed, onSignIn, aiStyle, lists, onSaveToBank,
   onChange, onLevelChange, onDoneChange, onDoneNext, onNextUnfinished, onCopy, copyTarget, onCopyToNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<'polish' | 'shorten' | null>(null);
@@ -242,8 +244,8 @@ export default function CommentEditor({
           <span className="ai-row-label">Ask</span>
           <div className="ai-row-body">
             <AskAi
-              studentName={student.name}
-              pronouns={student.pronouns}
+              student={student}
+              classmates={classmates}
               subjectName={subject.name}
               levelLabel={levelLabel}
               comment={comment}

@@ -55,7 +55,7 @@ const LineBreak = HardBreak.extend({
 // Briefly colours text that a bank click or AI suggestion put in, so the teacher can see where it went.
 // Screen only: it never changes the comment text.
 const flashKey = new PluginKey<DecorationSet>('flash');
-const FLASH_MS = 2500;
+const FLASH_MS = 4000;
 const Flash = Extension.create({
   name: 'flash',
   addProseMirrorPlugins() {

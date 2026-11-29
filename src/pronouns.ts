@@ -1,4 +1,5 @@
-import type { Pronouns } from './types';
+import { swapName } from './text';
+import type { Pronouns, Student } from './types';
 
 type Role = 'subject' | 'object' | 'det' | 'pron' | 'refl';
 
@@ -126,4 +127,54 @@ export function swapPronouns(text: string, from: Pronouns, to: Pronouns): string
     at = m.index + m[0].length;
   });
   return out + text.slice(at);
+}
+
+const PRONOUN_SETS: Record<Pronouns, Set<string>> = {
+  she: words('she her hers herself'),
+  he: words('he him his himself'),
+  they: words('they them their theirs themselves themself'),
+};
+
+/**
+ * The pronouns a comment uses for someone else: the set it uses most, when it never uses this
+ * student's own. "They" for classmates in a comment that also says "she" doesn't count.
+ */
+function otherPronouns(text: string, own: Pronouns): Pronouns | null {
+  const counts: Record<Pronouns, number> = { she: 0, he: 0, they: 0 };
+  for (const [w] of text.matchAll(WORD)) {
+    const base = w.toLowerCase().replace(/’/g, "'").split("'")[0];
+    for (const p of ['she', 'he', 'they'] as const) if (PRONOUN_SETS[p].has(base)) counts[p]++;
+  }
+  if (counts[own]) return null;
+  const best = (['she', 'he', 'they'] as const).reduce((a, b) => (counts[b] > counts[a] ? b : a));
+  return counts[best] ? best : null;
+}
+
+const countName = (text: string, name: string) => (name ? swapName(text, name, '\u0000', true).split('\u0000').length - 1 : 0);
+
+/** "ava mae" to "Ava Mae". Leaves the rest of each word alone, so "McKenzie" stays. */
+const capitalize = (name: string) => name.replace(/(^|[\s-])(\p{L})/gu, (_, gap: string, c: string) => gap + c.toUpperCase());
+
+/**
+ * For a comment pasted from another student: puts in this student's name, capitalized, and pronouns.
+ * Finds the other student by their name in the class list (any case), or else by pronouns that aren't
+ * this student's. Also capitalizes this student's own name. Returns null when there is nothing to change.
+ */
+export function fixNameAndPronouns(text: string, student: Student, classmates: Student[]): string | null {
+  const name = capitalize(student.name.trim());
+  let from: Student | null = null;
+  let most = 0;
+  for (const s of classmates) {
+    const other = s.name.trim();
+    if (s.id === student.id || !other || other.toLowerCase() === name.toLowerCase()) continue;
+    const n = countName(text, other);
+    if (n > most) [from, most] = [s, n];
+  }
+  let out = name ? swapName(text, name, name, true) : text;
+  if (from) out = swapPronouns(swapName(out, from.name.trim(), name, true), from.pronouns, student.pronouns);
+  else {
+    const other = otherPronouns(out, student.pronouns);
+    if (other) out = swapPronouns(out, other, student.pronouns);
+  }
+  return out === text ? null : out;
 }

@@ -305,6 +305,7 @@ export default function App() {
                 <CommentEditor
                   key={`${student.id}:${subject.id}`}
                   student={student}
+                  classmates={data.students}
                   subject={subject}
                   comment={comment}
                   level={getLevel(data, student.id, subject.id)}

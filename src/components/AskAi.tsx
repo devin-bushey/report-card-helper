@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { askChat, NotSignedInError, type ChatMessage } from '../ai';
+import { fixNameAndPronouns } from '../pronouns';
 import { isUsed, replaceOnce } from '../text';
-import type { CommentList, Pronouns } from '../types';
+import type { CommentList, Student } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
 import BankLines from './BankLines';
 
 const MAX_QUESTION_CHARS = 1000;
 
 interface Props {
-  studentName: string;
-  pronouns: Pronouns;
+  student: Student;
+  /** The whole class, for fixing a comment pasted from another student. */
+  classmates: Student[];
   subjectName: string;
   /** e.g. "Developing", or blank. */
   levelLabel: string;
@@ -35,7 +37,7 @@ interface Props {
  * are added only when the teacher clicks them. It clears when the student or subject changes.
  */
 export default function AskAi({
-  studentName, pronouns, subjectName, levelLabel, comment, aiStyle, lists, onSaveToBank, onAdd, onUseAiText, onFind, undoCount, onSignIn,
+  student, classmates, subjectName, levelLabel, comment, aiStyle, lists, onSaveToBank, onAdd, onUseAiText, onFind, undoCount, onSignIn,
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -84,17 +86,20 @@ export default function AskAi({
   };
 
   const at = levelLabel ? ` at the ${levelLabel} level` : '';
+  const studentName = student.name;
   const quick = [
-    { label: 'Next steps', text: `Give me 3 next-step ideas for ${subjectName}${at}.` },
-    { label: 'Strengths', text: `Write 3 strength sentences for ${subjectName}${at}.` },
-    { label: 'Help at home', text: `Suggest 3 ways the family can support ${studentName} with ${subjectName} at home.` },
     ...(comment.trim()
       ? [
-          { label: "What's missing?", text: `What is missing from my comment? Check it has strengths, next steps and how ${studentName} will be supported.` },
-          { label: 'Clear for parents?', text: 'Is my comment clear for parents? Point out anything confusing or vague.' },
+          { label: 'Reword', text: "Reword my comment in fresh words so it doesn't sound like the other students' comments. Keep the meaning, length and layout." },
+          { label: 'Reformat', text: 'Reformat my comment so parents can scan it: short paragraphs, and bullets where it lists things. Keep the wording.' },
+          { label: 'Check it', text: `Check my comment. Is anything missing: strengths, next steps, and how ${studentName} will be supported? Is anything vague or unclear for parents?` },
         ]
       : []),
+    { label: 'Next steps', text: `Give me 3 next-step ideas for ${subjectName}${at}.` },
+    { label: 'Strengths', text: `Write 3 strength sentences for ${subjectName}${at}.` },
   ];
+  // Runs here, not in the AI: a pasted comment has another student's name, which the AI must never get.
+  const fix = fixNameAndPronouns(comment, student, classmates);
 
   const send = async (text: string) => {
     const question = text.trim();
@@ -113,7 +118,7 @@ export default function AskAi({
         level: levelLabel,
         sections: lists.map((l) => l.title),
         studentName,
-        pronouns,
+        pronouns: student.pronouns,
         style: aiStyle,
       });
       setMessages([...next, { role: 'assistant', text: reply, sentences, bankLines, edits: edits.map((e, id) => ({ ...e, id, status: 'pending' })) }]);
@@ -231,6 +236,19 @@ export default function AskAi({
       <div className="ai-tools">
         <span className="ai-lead">Quick ask</span>
         <div className="chips" role="group" aria-label="Quick questions">
+          <button
+            type="button"
+            className="chip"
+            onClick={() => fix && onUseAiText(fix)}
+            disabled={busy || !fix}
+            title={
+              fix
+                ? `Changes another student's name and pronouns to ${studentName}'s right away. Undo puts it back.`
+                : `Nothing to fix: the comment already uses ${studentName}'s name and pronouns.`
+            }
+          >
+            Fix name
+          </button>
           {quick.map((q) => (
             <button key={q.label} type="button" className="chip chip-quiet" onClick={() => send(q.text)} disabled={busy} title={`Asks now: ${q.text}`}>
               {q.label}

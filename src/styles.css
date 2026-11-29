@@ -190,7 +190,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .comment-text p { margin: 0; }
 .comment-text ul { margin: 0; padding-left: 1.4em; }
 .comment-text strong { font-weight: 700; }
-.comment-text .flash { animation: flash 2.5s ease-in forwards; }
+.comment-text .flash { animation: flash 4s ease-in forwards; }
 @keyframes flash {
   0%, 40% { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
   100% { color: inherit; background: transparent; }

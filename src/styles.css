@@ -424,7 +424,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
   /* AI rows: label above the tools. */
   .ai-row { grid-template-columns: 1fr; gap: 6px; }
   .ai-row-label { padding-top: 0; }
-  /* Count on one line, buttons on the next, with Copy & next on the right. */
+  /* Count on one line, buttons on the next, with Done & next on the right. */
   .editor-foot .actions { width: 100%; }
   .editor-foot .btn, .editor-foot .done-toggle { padding: 5px 10px; }
   .editor-foot .btn-primary { margin-left: auto; }

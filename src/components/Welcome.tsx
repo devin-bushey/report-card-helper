@@ -45,7 +45,7 @@ export default function Welcome({ onClose }: Props) {
           <strong>Choose a level</strong> (Emerging to Extending) for graded subjects. It stays out of the comment.
         </li>
         <li>
-          <strong>Copy &amp; next</strong> copies the comment, marks it done and moves to the next student. Lists and
+          <strong>Copy</strong> copies the comment and marks it done. Lists and
           bold labels paste into Google Docs as they look here.
         </li>
         <li>

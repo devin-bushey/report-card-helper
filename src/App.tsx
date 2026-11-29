@@ -314,9 +314,9 @@ export default function App() {
                   changed={isChangedSinceDone(data, student.id, subject.id)}
                   onDoneChange={(done) => update((d) => setDone(d, student.id, subject.id, done))}
                   onDoneNext={upNext ? () => markDone(true) : undefined}
+                  onNextUnfinished={upNext ? () => setSelectedStudentId(upNext.id) : undefined}
                   onLevelChange={(level) => update((d) => setLevel(d, student.id, subject.id, level))}
                   onCopy={() => copyComment(false)}
-                  onCopyNext={upNext ? () => copyComment(true) : undefined}
                   onPrev={prevStudent ? () => setSelectedStudentId(prevStudent.id) : undefined}
                   onNext={nextStudent ? () => setSelectedStudentId(nextStudent.id) : undefined}
                 />

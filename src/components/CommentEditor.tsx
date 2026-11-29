@@ -35,15 +35,16 @@ interface Props {
   onDoneChange: (done: boolean) => void;
   /** Marks done and goes to the next unfinished student. Missing when everyone else is done. */
   onDoneNext?: () => void;
+  /** Goes to the next unfinished student. Missing when everyone else is done. */
+  onNextUnfinished?: () => void;
   onCopy: () => void;
-  onCopyNext?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
 }
 
 export default function CommentEditor({
   student, subject, comment, level, status, changed, onSignIn, aiStyle, lists, onSaveToBank,
-  onChange, onLevelChange, onDoneChange, onDoneNext, onCopy, onCopyNext, onPrev, onNext,
+  onChange, onLevelChange, onDoneChange, onDoneNext, onNextUnfinished, onCopy, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<'polish' | 'shorten' | null>(null);
   /** Which tone chip is running, to show it busy. */
@@ -276,17 +277,17 @@ export default function CommentEditor({
           >
             {done ? '✓ Done' : 'Mark done'}
           </button>
+          <button type="button" className="btn" onClick={onCopy} disabled={empty} title={`${MOD}+Enter copies and goes to the next student`}>
+            Copy
+          </button>
           {!done && onDoneNext && (
-            <button type="button" className="btn" onClick={onDoneNext} title={`Mark done without copying, then go to the next student (${ALT}+Enter)`}>
+            <button type="button" className="btn btn-primary" onClick={onDoneNext} title={`Mark done without copying, then go to the next student (${ALT}+Enter)`}>
               Done &amp; next →
             </button>
           )}
-          <button type="button" className={`btn ${onCopyNext ? '' : 'btn-primary'}`} onClick={onCopy} disabled={empty}>
-            Copy
-          </button>
-          {onCopyNext && (
-            <button type="button" className="btn btn-primary" onClick={onCopyNext} disabled={empty} title={`${MOD}+Enter`}>
-              Copy &amp; next →
+          {done && onNextUnfinished && (
+            <button type="button" className="btn btn-primary" onClick={onNextUnfinished} title="Go to the next student who isn't done">
+              Next →
             </button>
           )}
         </div>

@@ -48,8 +48,11 @@ export default function CommentEditor({
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [suggestionsLabel, setSuggestionsLabel] = useState('');
   const [shortened, setShortened] = useState<string | null>(null);
-  /** The comment before the first AI change was used. Undo goes back here. */
-  const [undoText, setUndoText] = useState<string | null>(null);
+  /** The comment before the first AI change (before) and right after the last one (after). */
+  const [undo, setUndo] = useState<{ before: string; after: string } | null>(null);
+  // Undo only shows while the comment is just as the AI left it. Typing, bank clicks or added
+  // sentences hide it, so Undo never throws away other work.
+  const canUndo = undo !== null && undo.after === comment;
   const [undoCount, setUndoCount] = useState(0);
   const [customOpen, setCustomOpen] = useState(false);
   const [aiNote, setAiNote] = useState('');
@@ -89,7 +92,7 @@ export default function CommentEditor({
 
   /** Uses AI text, keeping the first "before" so Undo can go all the way back. */
   const applyAiText = (text: string) => {
-    setUndoText((before) => before ?? comment);
+    setUndo((u) => ({ before: u && u.after === comment ? u.before : comment, after: text }));
     onChange(text);
   };
 
@@ -127,15 +130,10 @@ export default function CommentEditor({
     box.setSelectionRange(i, i + text.length);
   };
 
-  // Typing edits clear the AI undo, the same as before.
-  const edit = (text: string) => {
-    onChange(text);
-    setUndoText(null);
-  };
 
   /** Applies a list change right away (so fast typing can't race it), then restores the selection. */
   const applyAndSelect = (box: HTMLTextAreaElement, text: string, start: number, end = start) => {
-    flushSync(() => edit(text));
+    flushSync(() => onChange(text));
     box.focus();
     box.setSelectionRange(start, end);
   };
@@ -159,10 +157,10 @@ export default function CommentEditor({
     applyAndSelect(box, next.text, hadSelection ? next.start : next.end, next.end);
   };
 
-  const undo = () => {
-    if (undoText === null) return;
-    onChange(undoText);
-    setUndoText(null);
+  const undoAi = () => {
+    if (!canUndo) return;
+    onChange(undo.before);
+    setUndo(null);
     setUndoCount((n) => n + 1);
     // The changes that were used can be used again.
     setSuggestions((list) => list?.map((s) => (s.status === 'accepted' ? { ...s, status: 'pending' } : s)) ?? null);
@@ -229,7 +227,7 @@ export default function CommentEditor({
         lang="en-CA"
         spellCheck
         value={comment}
-        onChange={(e) => edit(e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={onBoxKeyDown}
         onPointerDown={onBoxPointerDown}
         placeholder="Click lines on the right to build the comment, or type here."
@@ -260,8 +258,8 @@ export default function CommentEditor({
           <span className="count">{words} {words === 1 ? 'word' : 'words'}</span>
         </div>
         <div className="actions">
-          {undoText !== null && (
-            <button type="button" className="btn btn-quiet" onClick={undo} title="Go back to before the AI changes">
+          {canUndo && (
+            <button type="button" className="btn btn-quiet" onClick={undoAi} title="Go back to before the AI changes">
               Undo
             </button>
           )}
@@ -289,7 +287,7 @@ export default function CommentEditor({
               aiStyle={aiStyle}
               lists={lists}
               onSaveToBank={onSaveToBank}
-              onAdd={(sentence) => edit(appendLine(comment, sentence))}
+              onAdd={(sentence) => onChange(appendLine(comment, sentence))}
               onUseAiText={applyAiText}
               onFind={findInBox}
               undoCount={undoCount}

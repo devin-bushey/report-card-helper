@@ -21,7 +21,7 @@ export default function Backup({ data, update }: Props) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `report-card-helper-backup-${new Date().toLocaleDateString('en-CA')}.json`;
+    link.download = `frizzle-backup-${new Date().toLocaleDateString('en-CA')}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -34,7 +34,7 @@ export default function Backup({ data, update }: Props) {
       // parseData checks the file and upgrades backups made by older versions.
       setPending({ data: parseData(await file.text()), fileName: file.name });
     } catch {
-      setMessage({ text: "That file isn't a Report Card Helper backup.", error: true });
+      setMessage({ text: "That file isn't a Frizzle backup.", error: true });
     }
   };
 

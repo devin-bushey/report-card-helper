@@ -126,7 +126,7 @@ export function SuggestBankLines({ studentName, pronouns, subjectName, levelLabe
     <>
       <div className="ai-tools">
         <button type="button" className="btn btn-small" onClick={suggest} disabled={busy} title="New lines you can save and reuse for any student">
-          {busy ? 'Suggesting…' : '+ Suggest new lines'}
+          {busy ? 'Brainstorming…' : '+ Suggest new lines'}
         </button>
         <span className="muted small">For any student in {subjectName}</span>
         {lines && lines.length > 0 && !busy && (

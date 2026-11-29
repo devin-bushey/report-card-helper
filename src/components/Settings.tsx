@@ -41,7 +41,7 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
         }
       >
         {data.students.length === 0 ? (
-          <p className="muted small">No students yet.</p>
+          <p className="muted small">No students yet. Empty bus!</p>
         ) : (
           <ul className="settings-rows">
             {data.students.map((s) => (

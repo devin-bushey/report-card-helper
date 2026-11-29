@@ -12,8 +12,8 @@ export default function SignInPage({ step, email, onSignOut }: Props) {
   return (
     <main className="gate">
       <div className="gate-card">
-        <h1 className="gate-title">Report Card Helper</h1>
-        {step === 'loading' && <p className="muted">Loading your work…</p>}
+        <h1 className="gate-title">Frizzle</h1>
+        {step === 'loading' && <p className="muted">Warming up the bus…</p>}
         {step === 'signed-out' && (
           <>
             <p className="muted">Build report card comments in a few clicks. Sign in to get started.</p>

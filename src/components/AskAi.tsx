@@ -5,6 +5,7 @@ import { isUsed, replaceOnce } from '../text';
 import type { CommentList, Student } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
 import BankLines from './BankLines';
+import FrizzleThinking from './FrizzleThinking';
 
 const MAX_QUESTION_CHARS = 1000;
 
@@ -53,10 +54,17 @@ export default function AskAi({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needSignIn, setNeedSignIn] = useState<string | null>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
+  // Show the newest message. Waits a frame so the new bubble is laid out first.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'nearest' });
+    const frame = requestAnimationFrame(() => {
+      const chat = chatRef.current;
+      if (chat) chat.scrollTop = chat.scrollHeight;
+      endRef.current?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [messages.length, busy]);
 
   // After Undo, changes that were used can be used again.
@@ -136,7 +144,7 @@ export default function AskAi({
   return (
     <div className="ask-ai">
       {messages.length > 0 && (
-        <div className="chat">
+        <div className="chat" ref={chatRef}>
           {messages.map((m, i) =>
             m.role === 'user' ? (
               <p key={i} className="chat-bubble chat-bubble-user">{m.text}</p>
@@ -183,11 +191,7 @@ export default function AskAi({
             ),
           )}
           {busy && (
-            <p className="chat-bubble chat-bubble-ai chat-typing" role="status" aria-label="Thinking">
-              <span aria-hidden="true" />
-              <span aria-hidden="true" />
-              <span aria-hidden="true" />
-            </p>
+            <FrizzleThinking />
           )}
           <div ref={endRef} />
         </div>

@@ -167,8 +167,8 @@ export default function App() {
     const classDone = doneIn(after, subject) === after.students.length;
     const allDone = after.subjects.every((s) => doneIn(after, s) === after.students.length);
     const wasDone = doneIn(data, subject) === data.students.length;
-    if (allDone && !wasDone) notify('🎉 Every comment is done. Great work!');
-    else if (classDone && !wasDone) notify(`🎉 ${subject.name} is done for the whole class!`);
+    if (allDone && !wasDone) notify('🎉 Every comment is done. Field trip complete!');
+    else if (classDone && !wasDone) notify(`🚌 ${subject.name} is done for the whole class. Next stop!`);
     else if (to) notify(`${copied ? 'Copied' : 'Done with'} ${student.name}. Now on ${to.name}.`);
     else if (copied) notify(`Copied ${student.name}'s comment.`);
   };
@@ -214,7 +214,8 @@ export default function App() {
       <header className="header">
         <h1 className="logo">
           <button type="button" onClick={() => setView('write')} title="Go to Write">
-            Report Card Helper
+            <img src="/bus.svg" alt="" className="logo-bus" />
+            Frizzle
           </button>
         </h1>
         {totalNeeded > 0 && (
@@ -328,7 +329,7 @@ export default function App() {
                 />
               ) : (
                 <section className="panel editor empty">
-                  <p className="muted">Add a student to start writing.</p>
+                  <p className="muted">Add a student to start writing. The bus is waiting!</p>
                 </section>
               )}
               <CommentBank

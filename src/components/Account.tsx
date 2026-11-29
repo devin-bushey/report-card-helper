@@ -98,7 +98,7 @@ export function SignInForm() {
         </label>
         <div className="sign-in-actions">
           <button type="submit" className="btn btn-primary" disabled={!email.trim() || !password || busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? 'Hopping on…' : 'Sign in'}
           </button>
           <button type="button" className="link small" onClick={forgot} disabled={busy}>
             Forgot password?

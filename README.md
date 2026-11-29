@@ -1,4 +1,4 @@
-# Report Card Helper
+# Frizzle
 
 A simple web app for writing report card comments. Built for a Grade 2/3 French Immersion teacher in Greater Victoria (SD61).
 

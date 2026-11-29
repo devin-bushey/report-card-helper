@@ -26,7 +26,7 @@ export default function Welcome({ onClose }: Props) {
       // A click on the dim backdrop lands on the dialog itself.
       onClick={(e) => e.target === ref.current && ref.current?.close()}
     >
-      <h2 id="welcome-title">Welcome to Report Card Helper</h2>
+      <h2 id="welcome-title">Welcome aboard Frizzle!</h2>
       <p className="muted">Build each comment from lines you click, then copy it into the report card.</p>
 
       <ol className="welcome-steps">
@@ -66,7 +66,7 @@ export default function Welcome({ onClose }: Props) {
 
       <div className="welcome-foot">
         <button type="button" className="btn btn-primary" onClick={() => ref.current?.close()} autoFocus>
-          Get started
+          Seatbelts, everyone!
         </button>
       </div>
     </dialog>

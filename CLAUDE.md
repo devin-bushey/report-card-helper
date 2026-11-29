@@ -1,4 +1,4 @@
-# Report Card Helper
+# Frizzle
 
 Keep it simple. Invited teachers sign in; each has their own data. Access requests come through the Netlify form in `index.html`. The only backend is Supabase (auth + one `app_data` row per teacher, guarded by row level security, called straight from the browser) and the AI function.
 

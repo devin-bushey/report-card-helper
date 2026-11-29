@@ -60,7 +60,10 @@ kbd {
 .welcome-sub { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .welcome-extras { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; line-height: 1.45; }
 .welcome-tip { margin: 14px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
-.welcome-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
+.welcome-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
+.credit { margin: 0; }
+.footer { padding: 12px 24px 20px; text-align: center; border-top: 1px solid var(--border); }
+.coffee-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); white-space: nowrap; }
 /* Wide: two columns so it fits without scrolling. */
 @media (min-width: 720px) {
   .welcome-steps { grid-template-columns: 1fr 1fr; column-gap: 28px; row-gap: 12px; }

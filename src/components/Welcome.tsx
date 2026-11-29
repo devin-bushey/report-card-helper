@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CoffeeLink } from './Credit';
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const ALT = MAC ? '⌥' : 'Alt';
@@ -99,6 +100,9 @@ export default function Welcome({ onClose }: Props) {
       </p>
 
       <div className="welcome-foot">
+        <p className="small muted credit">
+          Frizzle is free. Every coffee goes to the AI bill and the developer's coffee cup. <CoffeeLink />
+        </p>
         <button type="button" className="btn btn-primary" onClick={() => ref.current?.close()} autoFocus>
           Seatbelts, everyone!
         </button>

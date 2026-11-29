@@ -5,6 +5,7 @@ import CommentBank from './components/CommentBank';
 import CommentEditor from './components/CommentEditor';
 import { COMMENT_BOX_ID, focusCommentBox } from './components/CommentBox';
 import Settings from './components/Settings';
+import Credit from './components/Credit';
 import SignInPage from './components/SignInPage';
 import StudentList from './components/StudentList';
 import SubjectTabs from './components/SubjectTabs';
@@ -370,6 +371,10 @@ export default function App() {
           )}
         </main>
       )}
+
+      <footer className="footer">
+        <Credit />
+      </footer>
 
       {showWelcome && (
         <Welcome

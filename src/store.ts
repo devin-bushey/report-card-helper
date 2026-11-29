@@ -48,9 +48,9 @@ export const forgetOldPasscode = () => localStorage.removeItem(PASSCODE_KEY);
 export const hasSeenWelcome = () => localStorage.getItem(WELCOMED_KEY) === '1';
 export const markWelcomeSeen = () => localStorage.setItem(WELCOMED_KEY, '1');
 
-/** Whether the Improve and Bank tools under Ask AI are shown. Open unless the teacher closed them. */
+/** Whether the Improve and Bank tools under Ask AI are shown. Closed until the teacher opens them. */
 const AI_TOOLS_KEY = 'report-card-helper:aiToolsOpen';
-export const loadAiToolsOpen = () => localStorage.getItem(AI_TOOLS_KEY) !== '0';
+export const loadAiToolsOpen = () => localStorage.getItem(AI_TOOLS_KEY) === '1';
 export const saveAiToolsOpen = (open: boolean) => localStorage.setItem(AI_TOOLS_KEY, open ? '1' : '0');
 
 /** Parses and checks saved data. Throws on anything unexpected. */

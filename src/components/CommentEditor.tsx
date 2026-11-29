@@ -308,8 +308,9 @@ export default function CommentEditor({
           aria-expanded={toolsOpen}
           aria-controls="ai-tools-group"
         >
-          <span>Improve &amp; bank</span>
-          <span className="ai-group-arrow" aria-hidden="true">{toolsOpen ? '▴' : '▾'}</span>
+          <span className="ai-group-arrow" aria-hidden="true">{toolsOpen ? '▾' : '▸'}</span>
+          <span>More tools</span>
+          {!toolsOpen && <span className="ai-group-hint">Polish, shorten, tone, bank lines</span>}
         </button>
         {/* Hidden, not removed, so results stay while closed. */}
         <div id="ai-tools-group" className="ai-group" hidden={!toolsOpen}>
@@ -323,7 +324,8 @@ export default function CommentEditor({
                 <button type="button" className="btn btn-small" onClick={() => runAi('shorten')} disabled={empty || aiBusy !== null} title={`Writes a shorter version right away. ${REVIEW_NOTE}`}>
                   {aiBusy === 'shorten' ? 'Shortening…' : 'Shorten'}
                 </button>
-                <span className="ai-lead">or make it</span>
+                <span className="ai-divider" aria-hidden="true" />
+                <span className="ai-lead">Tone</span>
                 <div className="chips" role="group" aria-label="Polish with a tone">
                   {TONES.map((t) => (
                     <button

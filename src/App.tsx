@@ -10,7 +10,8 @@ import StudentList from './components/StudentList';
 import SubjectTabs from './components/SubjectTabs';
 import {
   STORAGE_KEY, forgetOldPasscode, getComment, hasSeenWelcome, markWelcomeSeen, getLevel, getStatus, isChangedSinceDone,
-  loadData, parseData, requestPersistentStorage, saveBankLine, saveData, setComment, setDone, setLevel,
+  loadData, markAllDone, parseData, requestPersistentStorage, saveBankLine, saveData, setComment, setDone, setLevel,
+  studentsToMarkDone,
 } from './store';
 import { useCloudSync, type SyncStatus } from './useCloudSync';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
@@ -164,13 +165,32 @@ export default function App() {
     const to = thenNext ? nextUnfinished(after) : undefined;
     if (to) setSelectedStudentId(to.id);
 
-    const classDone = doneIn(after, subject) === after.students.length;
-    const allDone = after.subjects.every((s) => doneIn(after, s) === after.students.length);
-    const wasDone = doneIn(data, subject) === data.students.length;
-    if (allDone && !wasDone) notify('🎉 Every comment is done. Field trip complete!');
-    else if (classDone && !wasDone) notify(`🚌 ${subject.name} is done for the whole class. Next stop!`);
-    else if (to) notify(`${copied ? 'Copied' : 'Done with'} ${student.name}. Now on ${to.name}.`);
+    if (celebrate(after, subject)) return;
+    if (to) notify(`${copied ? 'Copied' : 'Done with'} ${student.name}. Now on ${to.name}.`);
     else if (copied) notify(`Copied ${student.name}'s comment.`);
+  };
+
+  /** Toasts when a change finishes this subject or every subject. Says whether it did. */
+  const celebrate = (after: AppData, s: Subject) => {
+    const classDone = doneIn(after, s) === after.students.length;
+    const allDone = after.subjects.every((x) => doneIn(after, x) === after.students.length);
+    const wasDone = doneIn(data, s) === data.students.length;
+    if (allDone && !wasDone) notify('🎉 Every comment is done. Field trip complete!');
+    else if (classDone && !wasDone) notify(`🚌 ${s.name} is done for the whole class. Next stop!`);
+    else return false;
+    return true;
+  };
+
+  /** Ticks off every written comment in this subject at once. */
+  const markSubjectDone = () => {
+    if (!subject) return;
+    const marked = studentsToMarkDone(data, subject).length;
+    if (!marked) return;
+    const after = markAllDone(data, subject);
+    update(() => after);
+    if (celebrate(after, subject)) return;
+    const left = after.students.length - doneIn(after, subject);
+    notify(`Marked ${marked} done.` + (left ? ` ${left} still ${left === 1 ? 'has' : 'have'} nothing written.` : ''));
   };
 
   // Write view shortcuts: Alt+Up/Down changes student, Alt+Left/Right changes subject,
@@ -298,6 +318,9 @@ export default function App() {
                 changed={(id) => isChangedSinceDone(data, id, subject.id)}
                 onDoneChange={(id, done) => update((d) => setDone(d, id, subject.id, done))}
                 doneCount={doneCount(subject)}
+                subjectName={subject.name}
+                toMarkCount={studentsToMarkDone(data, subject).length}
+                onMarkAllDone={markSubjectDone}
                 levelCode={(id) => (subject.graded ? findLevel(getLevel(data, id, subject.id))?.code : undefined)}
               >
                 <ClassWriteUp data={data} />

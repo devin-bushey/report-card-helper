@@ -285,6 +285,20 @@ export function setDone(d: AppData, studentId: string, subjectId: string, done: 
   return { ...d, done: { ...d.done, [studentId]: done ? { ...rest, [subjectId]: text } : rest } };
 }
 
+/** Students "Mark all done" would tick for this subject: started, or done but changed since. */
+export function studentsToMarkDone(d: AppData, subject: Subject): string[] {
+  return d.students
+    .filter((s) => {
+      const st = getStatus(d, s.id, subject);
+      return st === 'started' || (st === 'done' && isChangedSinceDone(d, s.id, subject.id));
+    })
+    .map((s) => s.id);
+}
+
+export function markAllDone(d: AppData, subject: Subject): AppData {
+  return studentsToMarkDone(d, subject).reduce((acc, id) => setDone(acc, id, subject.id, true), d);
+}
+
 /** Done when the teacher marks it done (or copies it). Anything written counts as started. */
 export function getStatus(d: AppData, studentId: string, subject: Subject): Status {
   if (isMarkedDone(d, studentId, subject.id)) return 'done';

@@ -12,7 +12,10 @@ export default function SignInPage({ step, email, onSignOut }: Props) {
   return (
     <main className="gate">
       <div className="gate-card">
-        <h1 className="gate-title">Frizzle</h1>
+        <h1 className="gate-title">
+          <img src="/bus.svg" alt="" className={`gate-bus ${step === 'loading' ? 'gate-bus-loading' : ''}`} />
+          Frizzle
+        </h1>
         {step === 'loading' && <p className="muted">Warming up the bus…</p>}
         {step === 'signed-out' && (
           <>

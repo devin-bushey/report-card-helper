@@ -10,7 +10,7 @@ Keep it simple. Invited teachers sign in; each has their own data. Access reques
 - `src/store.ts`: pure functions that take and return `AppData`, plus localStorage load/save. Put new data changes here.
 - `src/text.ts`: `{name}` filling, adding/removing lines, name anonymizing for the AI.
 - `src/seed.ts`: default subjects and starter comment lines.
-- `src/supabase.ts`: Supabase client and sign-in. `src/cloud.ts`: load/save the cloud row with a `rev` check. `src/useCloudSync.ts`: keeps localStorage and the cloud in step, and handles conflicts.
+- `src/supabase.ts`: Supabase client and sign-in. `src/cloud.ts`: load/save the cloud row with a `rev` check. Saves send only changed top-level keys through the `save_data` Postgres function. `src/useCloudSync.ts`: keeps localStorage and the cloud in step, and handles conflicts.
 - `netlify/functions/ai.mts`: OpenAI calls. Checks the Supabase session. Actions: `polish` (sentence edits as JSON, optional one-click tone), `shorten` (whole comment) and `chat` (Ask AI ideas, never edits the comment). Fixed rules live in `EDIT_SYSTEM` and `CHAT_SYSTEM`. Tone lives in the teacher's editable style notes (default: `DEFAULT_AI_STYLE` in `src/seed.ts`), added after the rules.
 - `src/components/AiSuggestions.tsx`: Polish suggestion cards (accept or reject each). `src/components/AskAi.tsx`: the Ask AI chat under the editor.
 

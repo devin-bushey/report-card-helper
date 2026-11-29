@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { backUp, clearMeta, CloudError, loadCloud, loadMeta, saveCloud, saveMeta, type CloudCopy } from './cloud';
+import { backUp, clearMeta, CloudError, loadCloud, loadMeta, saveCloud, saveMeta, stable, type CloudCopy } from './cloud';
 import { createSeedData } from './seed';
 import { saveData } from './store';
 import { needsPassword, onSession, signOut, supabase } from './supabase';
@@ -13,15 +13,6 @@ export type Gate = 'loading' | 'signed-out' | 'password' | 'open';
 
 const SAVE_DELAY_MS = 2000;
 const RETRY_MS = 30000;
-
-/** JSON with sorted keys. Postgres reorders keys, so plain JSON.stringify can't compare copies. */
-function stable(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
-      : v,
-  );
-}
 
 /**
  * Keeps this device's data and the signed-in teacher's cloud copy the same. localStorage is
@@ -47,6 +38,8 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
   const signingOut = useRef(false);
   const again = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // What the cloud row holds at this rev, so saves can send only the keys that changed.
+  const synced = useRef<{ rev: number; data: unknown } | null>(null);
 
   useEffect(
     () =>
@@ -62,6 +55,7 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
     (copy: CloudCopy, uid: string) => {
       saveData(copy.data);
       saveMeta({ userId: uid, rev: copy.rev, dirty: false });
+      synced.current = { rev: copy.rev, data: copy.stored };
       setData(copy.data);
     },
     [setData],
@@ -86,12 +80,14 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
       const pushed = (rev: number) => {
         const changedSince = dataRef.current !== local;
         saveMeta({ userId: uid, rev, dirty: changedSince });
+        synced.current = { rev, data: local };
         if (changedSince) again.current = true;
         setStatus(changedSince ? 'syncing' : 'saved');
       };
 
       if (meta.dirty && meta.rev > 0) {
-        const rev = await saveCloud(local, meta.rev);
+        const base = synced.current?.rev === meta.rev ? synced.current.data : undefined;
+        const rev = await saveCloud(local, meta.rev, base);
         if (rev !== null) return pushed(rev);
       }
       const cloud = await loadCloud();
@@ -101,6 +97,7 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
         else pushed(rev);
         return;
       }
+      synced.current = { rev: cloud.rev, data: cloud.stored };
       if (cloud.rev === meta.rev && !meta.dirty) {
         setStatus('saved');
       } else if (stable(cloud.data) === stable(local)) {
@@ -180,6 +177,7 @@ export function useCloudSync(data: AppData, setData: (d: AppData) => void) {
     clearTimeout(timer.current);
     setLoadedFor(null);
     clearMeta();
+    synced.current = null;
     const fresh = createSeedData();
     saveData(fresh);
     setData(fresh);

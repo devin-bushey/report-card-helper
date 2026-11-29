@@ -8,7 +8,18 @@ const BACKUP_PREFIX = 'report-card-helper:data:backup:';
 export interface CloudCopy {
   rev: number;
   data: AppData;
+  /** The row's data as stored, before parseData upgraded it. Patches are worked out against this. */
+  stored: unknown;
   updatedAt: string;
+}
+
+/** JSON with sorted keys. Postgres reorders keys, so plain JSON.stringify can't compare copies. */
+export function stable(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
 }
 
 /** What this device knows about the cloud copy. Shared by all tabs through localStorage. */
@@ -54,14 +65,23 @@ export async function loadCloud(): Promise<CloudCopy | null> {
   const { data, error } = await supabase.from('app_data').select('rev, data, updated_at').maybeSingle();
   if (error) fail("Couldn't load from the cloud.");
   if (!data) return null;
-  return { rev: data.rev, data: parseData(JSON.stringify(data.data)), updatedAt: data.updated_at };
+  return { rev: data.rev, data: parseData(JSON.stringify(data.data)), stored: data.data, updatedAt: data.updated_at };
+}
+
+/** The top-level keys of data that differ from base. All of them when there is no base. */
+function changedKeys(data: AppData, base: unknown): Partial<AppData> {
+  const b = base && typeof base === 'object' ? (base as Record<string, unknown>) : null;
+  if (!b) return data;
+  return Object.fromEntries(
+    Object.entries(data).filter(([k, v]) => !(k in b) || stable(v) !== stable(b[k])),
+  ) as Partial<AppData>;
 }
 
 /**
  * Saves only if the cloud is still at baseRev. Returns the new rev, or null when another
- * device saved first.
+ * device saved first. With base (what the cloud holds at baseRev), only changed keys are sent.
  */
-export async function saveCloud(data: AppData, baseRev: number): Promise<number | null> {
+export async function saveCloud(data: AppData, baseRev: number, base?: unknown): Promise<number | null> {
   if (!supabase) fail('Cloud save is not set up.');
   if (baseRev === 0) {
     const { error } = await supabase.from('app_data').insert({ data, rev: 1 });
@@ -69,11 +89,9 @@ export async function saveCloud(data: AppData, baseRev: number): Promise<number 
     if (error) fail("Couldn't save to the cloud.");
     return 1;
   }
-  const { data: rows, error } = await supabase
-    .from('app_data')
-    .update({ data, rev: baseRev + 1, updated_at: new Date().toISOString() })
-    .eq('rev', baseRev)
-    .select('rev');
+  const patch = changedKeys(data, base);
+  if (Object.keys(patch).length === 0) return baseRev;
+  const { data: rev, error } = await supabase.rpc('save_data', { base_rev: baseRev, patch });
   if (error) fail("Couldn't save to the cloud.");
-  return rows.length ? baseRev + 1 : null;
+  return typeof rev === 'number' ? rev : null;
 }

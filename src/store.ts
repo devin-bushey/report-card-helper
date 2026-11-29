@@ -244,6 +244,21 @@ export function setSubjectGraded(d: AppData, id: string, graded: boolean): AppDa
   return { ...d, subjects: d.subjects.map((s) => (s.id === id ? { ...s, graded } : s)) };
 }
 
+export function moveStudent(d: AppData, id: string, direction: -1 | 1): AppData {
+  const i = d.students.findIndex((s) => s.id === id);
+  const j = i + direction;
+  if (i < 0 || j < 0 || j >= d.students.length) return d;
+  const students = [...d.students];
+  [students[i], students[j]] = [students[j], students[i]];
+  return { ...d, students };
+}
+
+/** A to Z by name, ignoring case and accents. */
+export function sortStudents(d: AppData): AppData {
+  const students = [...d.students].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return { ...d, students };
+}
+
 export function moveSubject(d: AppData, id: string, direction: -1 | 1): AppData {
   const i = d.subjects.findIndex((s) => s.id === id);
   const j = i + direction;

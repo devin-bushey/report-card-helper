@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  addSubject, moveSubject, removeStudent, removeSubject,
+  addSubject, moveStudent, moveSubject, removeStudent, removeSubject, sortStudents,
   renameSubject, resetStarterLists, setAiStyle, setSubjectGraded, updateStudent,
 } from '../store';
 import { MAX_STYLE_CHARS } from '../ai';
@@ -35,8 +35,8 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
         title="Students"
         intro={
           <>
-            Paste a list with one name per line to add the whole class. Pronouns fill in {'{their}'} and similar words in
-            comment lines, and guide the AI.
+            Paste a list with one name per line to add the whole class. The Write page lists them in this order. Pronouns
+            fill in {'{their}'} and similar words in comment lines, and guide the AI.
           </>
         }
       >
@@ -44,7 +44,7 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
           <p className="muted small">No students yet. Empty bus!</p>
         ) : (
           <ul className="settings-rows">
-            {data.students.map((s) => (
+            {data.students.map((s, i) => (
               <li key={s.id} className="settings-row">
                 <input
                   value={s.name}
@@ -60,6 +60,24 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
                   <option value="she">she/her</option>
                   <option value="he">he/him</option>
                 </select>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  disabled={i === 0}
+                  onClick={() => update((d) => moveStudent(d, s.id, -1))}
+                  aria-label={`Move ${s.name} up`}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  disabled={i === data.students.length - 1}
+                  onClick={() => update((d) => moveStudent(d, s.id, 1))}
+                  aria-label={`Move ${s.name} down`}
+                >
+                  ↓
+                </button>
                 <ConfirmButton
                   label="Remove"
                   confirmLabel="Remove and delete comments?"
@@ -71,6 +89,15 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
           </ul>
         )}
         <AddStudents students={data.students} update={update} />
+        {data.students.length > 1 && (
+          <ConfirmButton
+            label="Sort A–Z"
+            confirmLabel="Click again to sort by name"
+            className="btn btn-quiet btn-small sort-students"
+            title="Put students in order by name. Your own order is replaced."
+            onConfirm={() => update(sortStudents)}
+          />
+        )}
       </Section>
 
       <Section title="Subjects" intro="The tabs on the Write page, in this order. Tick Proficiency for subjects that get a Proficiency Scale level.">

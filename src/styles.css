@@ -44,12 +44,39 @@ kbd {
 .views { display: flex; gap: 4px; }
 .sync { font-size: 13px; color: var(--muted); margin-right: 16px; white-space: nowrap; cursor: default; }
 .sync-warn { color: var(--warn); font-weight: 600; }
-.welcome { max-width: 560px; width: calc(100% - 32px); border: none; border-radius: 14px; padding: 24px 28px; color: var(--text); background: var(--panel); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
+.welcome { max-width: 760px; width: calc(100% - 32px); border: none; border-radius: 14px; padding: 24px 28px; color: var(--text); background: var(--panel); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
 .welcome::backdrop { background: rgba(31, 42, 36, 0.35); }
 .welcome h2 { margin: 0 0 4px; font-size: 20px; color: var(--accent); }
+.welcome-title { display: flex; align-items: center; gap: 10px; }
+.welcome-bus { height: 30px; width: auto; }
 .welcome p { margin: 8px 0; }
-.welcome-steps { margin: 14px 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
+/* Each step is a stop on the route, numbered in school bus yellow. */
+.welcome-steps { margin: 14px 0; padding: 0; list-style: none; counter-reset: stop; display: grid; gap: 8px; line-height: 1.45; }
+.welcome-steps li { counter-increment: stop; position: relative; padding-left: 32px; }
+.welcome-steps li::before {
+  content: counter(stop); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%;
+  background: #f2b230; color: #3a2a00; font-size: 12px; font-weight: 700; display: grid; place-items: center;
+}
+.welcome-sub { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.welcome-extras { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; line-height: 1.45; }
+.welcome-tip { margin: 14px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
 .welcome-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
+/* Wide: two columns so it fits without scrolling. */
+@media (min-width: 720px) {
+  .welcome-steps { grid-template-columns: 1fr 1fr; column-gap: 28px; row-gap: 12px; }
+  .welcome-extras { grid-template-columns: 1fr 1fr; column-gap: 40px; }
+}
+/* If it does scroll, the button stays in view. */
+.welcome-foot { position: sticky; bottom: -24px; margin: 16px -28px -24px; padding: 12px 28px 20px; background: var(--panel); }
+/* Phones: edge to edge, tighter, no keyboard shortcuts on touch screens. */
+@media (max-width: 560px) {
+  .welcome { width: calc(100% - 16px); max-height: calc(100% - 16px); padding: 18px 16px; }
+  .welcome h2 { font-size: 18px; }
+  .welcome-bus { height: 24px; }
+  .welcome-foot { bottom: -18px; margin: 12px -16px -18px; padding: 10px 16px 16px; }
+  .welcome-foot .btn { width: 100%; }
+}
+@media (hover: none) { .welcome-keys { display: none; } }
 .view {
   border: 0; background: none; padding: 6px 14px; border-radius: 999px; cursor: pointer; color: var(--muted);
 }
@@ -184,6 +211,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 /* Sits on the top right corner of the comment box. */
 .box-tools { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: -6px; }
 .box-copy { display: none; margin-right: auto; }
+.sort-students { margin-top: 8px; }
 .comment-box {
   display: flex; flex-direction: column; width: 100%; min-height: 360px; max-height: 70vh; overflow-y: auto; resize: vertical;
   border: 1px solid var(--border); border-radius: 8px; background: #fff; line-height: 1.6;

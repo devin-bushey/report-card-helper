@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, Extension, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { EditorState, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -110,9 +110,11 @@ interface Props {
   comment: string;
   onChange: (text: string) => void;
   label: string;
+  /** Extra buttons at the start of the tool row. */
+  tools?: ReactNode;
 }
 
-export default function CommentBox({ docKey, comment, onChange, label }: Props) {
+export default function CommentBox({ docKey, comment, onChange, label, tools }: Props) {
   // The text the editor holds, so outside changes can be told apart from typing.
   const lastText = useRef(comment);
   const onChangeRef = useRef(onChange);
@@ -194,6 +196,7 @@ export default function CommentBox({ docKey, comment, onChange, label }: Props) 
   return (
     <>
       <div className="box-tools">
+        {tools}
         <button
           type="button"
           className={`btn btn-small ${active?.bold ? 'btn-on' : ''}`}

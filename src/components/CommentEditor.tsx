@@ -179,6 +179,12 @@ export default function CommentEditor({
         comment={comment}
         onChange={onChange}
         label={`${subject.name} comment for ${student.name}`}
+        tools={
+          // Narrow windows only: the copy button below can be a long scroll away.
+          <button type="button" className="btn btn-small box-copy" onClick={onCopy} disabled={empty} title={`${MOD}+Enter copies and goes to the next student`}>
+            Copy
+          </button>
+        }
       />
 
       {changed && (

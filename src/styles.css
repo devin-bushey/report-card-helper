@@ -183,6 +183,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 /* Grows with the comment (set in CommentEditor), then scrolls, so the buttons stay near. */
 /* Sits on the top right corner of the comment box. */
 .box-tools { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: -6px; }
+.box-copy { display: none; margin-right: auto; }
 .comment-box {
   display: flex; flex-direction: column; width: 100%; min-height: 360px; max-height: 70vh; overflow-y: auto; resize: vertical;
   border: 1px solid var(--border); border-radius: 8px; background: #fff; line-height: 1.6;
@@ -409,6 +410,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 
 /* Half a laptop screen, with the report card site open beside it. */
 @media (max-width: 1000px) {
+  .box-copy { display: inline-block; }
   .header { padding: 8px 12px; }
   .logo { font-size: 16px; }
   .overall { margin-right: 10px; }

@@ -276,6 +276,24 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .chat-send:disabled { opacity: 0.35; cursor: default; }
 .chat-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ask-ai-note { margin: 0; }
+.chat .chat-group { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 6px 0 0; }
+
+/* AI lines for the comment bank: dashed, since they don't go in this comment */
+.bank-lines { display: grid; gap: 6px; }
+.bank-lines .bank-lines-note { margin: 0; }
+.bank-line {
+  border: 1px dashed #9fc2ad; background: var(--panel); border-radius: 8px; padding: 8px 10px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+}
+.bank-line-text { flex: 1 1 260px; line-height: 1.5; }
+.bank-line-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.bank-line-actions select { padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font: inherit; font-size: 13px; max-width: 180px; }
+.bank-line-saved { border-style: solid; border-color: #bcd6c6; background: var(--accent-soft); }
+.bank-line-done { color: var(--accent); font-weight: 600; }
+.token {
+  display: inline-block; padding: 0 6px; margin: 0 1px; border-radius: 999px; font-size: 0.85em;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid #bcd6c6; line-height: 1.4;
+}
 
 /* Comment bank */
 .bank-head { display: flex; justify-content: space-between; align-items: center; }

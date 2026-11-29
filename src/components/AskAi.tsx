@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { askChat, NotSignedInError, type ChatMessage } from '../ai';
 import { isUsed, replaceOnce } from '../text';
-import type { Pronouns } from '../types';
+import type { CommentList, Pronouns } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
+import BankLines from './BankLines';
 
 const MAX_QUESTION_CHARS = 1000;
 
@@ -14,6 +15,10 @@ interface Props {
   levelLabel: string;
   comment: string;
   aiStyle: string;
+  /** This subject's comment bank sections. */
+  lists: CommentList[];
+  /** Saves a line to a bank section, or to a new section when null. */
+  onSaveToBank: (listId: string | null, text: string) => void;
   /** Adds a sentence to the end of the comment. */
   onAdd: (sentence: string) => void;
   /** Uses AI-changed text for the whole comment, so Undo can bring the old one back. */
@@ -30,7 +35,7 @@ interface Props {
  * are added only when the teacher clicks them. It clears when the student or subject changes.
  */
 export default function AskAi({
-  studentName, pronouns, subjectName, levelLabel, comment, aiStyle, onAdd, onUseAiText, onFind, undoCount, onSignIn,
+  studentName, pronouns, subjectName, levelLabel, comment, aiStyle, lists, onSaveToBank, onAdd, onUseAiText, onFind, undoCount, onSignIn,
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -74,6 +79,7 @@ export default function AskAi({
     { label: 'Next steps', text: `Give me 3 next-step ideas for ${subjectName}${at}.` },
     { label: 'Strengths', text: `Write 3 strength sentences for ${subjectName}${at}.` },
     { label: 'Help at home', text: `Suggest 3 ways the family can support ${studentName} with ${subjectName} at home.` },
+    { label: 'Bank lines', text: `Suggest 4 reusable comment bank lines for ${subjectName}${at}.` },
     ...(comment.trim()
       ? [
           { label: "What's missing?", text: `What is missing from my comment? Check it has strengths, next steps and how ${studentName} will be supported.` },
@@ -92,16 +98,17 @@ export default function AskAi({
     setNeedSignIn(null);
     setBusy(true);
     try {
-      const { reply, sentences, edits } = await askChat({
+      const { reply, sentences, edits, bankLines } = await askChat({
         messages: next,
         comment,
         subject: subjectName,
         level: levelLabel,
+        sections: lists.map((l) => l.title),
         studentName,
         pronouns,
         style: aiStyle,
       });
-      setMessages([...next, { role: 'assistant', text: reply, sentences, edits: edits.map((e, id) => ({ ...e, id, status: 'pending' })) }]);
+      setMessages([...next, { role: 'assistant', text: reply, sentences, bankLines, edits: edits.map((e, id) => ({ ...e, id, status: 'pending' })) }]);
     } catch (err) {
       // Put the question back so it can be sent again.
       setMessages(messages);
@@ -123,6 +130,7 @@ export default function AskAi({
             ) : (
               <div key={i} className="chat-ai">
                 {m.text && <p className="chat-bubble chat-bubble-ai">{m.text}</p>}
+                {m.edits && m.edits.some((e) => e.status === 'pending') && <p className="chat-group">✎ Change your comment</p>}
                 {m.edits && m.edits.length > 0 && (
                   <AiSuggestions
                     suggestions={m.edits}
@@ -135,6 +143,7 @@ export default function AskAi({
                     onClose={() => setEditStatus(i, m.edits!.map((e) => e.id), 'rejected')}
                   />
                 )}
+                {m.sentences && m.sentences.length > 0 && <p className="chat-group">+ Add to this comment</p>}
                 {m.sentences?.map((s) => {
                   const used = isUsed(comment, s);
                   return (
@@ -151,6 +160,12 @@ export default function AskAi({
                     </button>
                   );
                 })}
+                {m.bankLines && m.bankLines.length > 0 && (
+                  <>
+                    <p className="chat-group">Save to comment bank</p>
+                    <BankLines lines={m.bankLines} lists={lists} onSave={onSaveToBank} />
+                  </>
+                )}
               </div>
             ),
           )}

@@ -9,7 +9,7 @@ import StudentList from './components/StudentList';
 import SubjectTabs from './components/SubjectTabs';
 import {
   STORAGE_KEY, forgetOldPasscode, getComment, hasSeenWelcome, markWelcomeSeen, getLevel, getStatus, loadData,
-  parseData, requestPersistentStorage, saveData, setComment, setDone, setLevel,
+  parseData, requestPersistentStorage, saveBankLine, saveData, setComment, setDone, setLevel,
 } from './store';
 import { useCloudSync, type SyncStatus } from './useCloudSync';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
@@ -295,6 +295,8 @@ export default function App() {
                   level={getLevel(data, student.id, subject.id)}
                   onSignIn={() => setView('settings')}
                   aiStyle={data.settings.aiStyle}
+                  lists={subjectLists}
+                  onSaveToBank={(listId, text) => update((d) => saveBankLine(d, subject.id, listId, text))}
                   onChange={setCurrentComment}
                   status={getStatus(data, student.id, subject)}
                   onDoneChange={(done) => update((d) => setDone(d, student.id, subject.id, done))}

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { MAX_NOTE_CHARS, NotSignedInError, polishSuggestions, shortenComment, TONES, type Tone } from '../ai';
 import { appendLine, continueList, countWords, replaceOnce, toggleList } from '../text';
-import { findLevel, LEVELS, type Level, type Status, type Student, type Subject } from '../types';
+import { findLevel, LEVELS, type CommentList, type Level, type Status, type Student, type Subject } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
 import AskAi from './AskAi';
 
@@ -23,6 +23,9 @@ interface Props {
   /** Opens Settings, where the teacher signs in. */
   onSignIn: () => void;
   aiStyle: string;
+  /** This subject's comment bank sections, for saving AI lines. */
+  lists: CommentList[];
+  onSaveToBank: (listId: string | null, text: string) => void;
   onChange: (text: string) => void;
   onLevelChange: (level: Level | undefined) => void;
   onDoneChange: (done: boolean) => void;
@@ -33,7 +36,7 @@ interface Props {
 }
 
 export default function CommentEditor({
-  student, subject, comment, level, status, onSignIn, aiStyle,
+  student, subject, comment, level, status, onSignIn, aiStyle, lists, onSaveToBank,
   onChange, onLevelChange, onDoneChange, onCopy, onCopyNext, onPrev, onNext,
 }: Props) {
   const [aiBusy, setAiBusy] = useState<'polish' | 'shorten' | null>(null);
@@ -281,6 +284,8 @@ export default function CommentEditor({
               levelLabel={levelLabel}
               comment={comment}
               aiStyle={aiStyle}
+              lists={lists}
+              onSaveToBank={onSaveToBank}
               onAdd={(sentence) => edit(appendLine(comment, sentence))}
               onUseAiText={applyAiText}
               onFind={findInBox}

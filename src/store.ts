@@ -330,6 +330,16 @@ export function addItem(d: AppData, listId: string, text: string): AppData {
   return mapList(d, listId, (l) => ({ ...l, items: [...l.items, { id: newId(), text: text.trim() }] }));
 }
 
+/** Section title used when an AI line is saved to a subject with no sections. */
+export const AI_SECTION_TITLE = 'From Ask AI';
+
+/** Saves a line to a section, or to a new "From Ask AI" section when there is none to pick. */
+export function saveBankLine(d: AppData, subjectId: string, listId: string | null, text: string): AppData {
+  if (listId && d.lists.some((l) => l.id === listId)) return addItem(d, listId, text);
+  const id = newId();
+  return addItem(addList(d, subjectId, AI_SECTION_TITLE, id), id, text);
+}
+
 export function updateItem(d: AppData, listId: string, itemId: string, text: string): AppData {
   return mapList(d, listId, (l) => ({
     ...l,

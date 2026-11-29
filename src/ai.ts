@@ -1,6 +1,6 @@
 import { DEFAULT_AI_STYLE } from './seed';
 import { accessToken } from './supabase';
-import { anonymize, BULLET, isBullet, restoreName } from './text';
+import { anonymize, BULLET, isBullet, restoreName, STUDENT_PLACEHOLDER } from './text';
 import type { Pronouns } from './types';
 
 /** Keep in sync with netlify/functions/ai.mts. */
@@ -26,6 +26,13 @@ export interface Edit {
   why: string;
 }
 
+/** A reusable comment bank line, written with {name} and pronoun tokens. */
+export interface BankLine {
+  text: string;
+  /** Title of the section the AI thinks it fits, or blank. */
+  section: string;
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
@@ -33,6 +40,8 @@ export interface ChatMessage {
   sentences?: string[];
   /** Assistant only: changes to the comment, each used or skipped by the teacher. */
   edits?: (Edit & { id: number; status: 'pending' | 'accepted' | 'rejected' })[];
+  /** Assistant only: lines the teacher can save to the comment bank. */
+  bankLines?: BankLine[];
 }
 
 /** Thrown when nobody is signed in, so the editor can ask them to sign in. */
@@ -129,6 +138,8 @@ interface ChatRequest extends Student {
   comment: string;
   subject: string;
   level: string;
+  /** Titles of this subject's comment bank sections. */
+  sections: string[];
 }
 
 /** What an earlier reply said, as text, so the AI knows what it already suggested. */
@@ -136,20 +147,34 @@ function replyAsText(m: ChatMessage): string {
   const parts = [m.text];
   if (m.sentences?.length) parts.push(`Sentences:\n${m.sentences.map((s) => `- ${s}`).join('\n')}`);
   if (m.edits?.length) parts.push(`Suggested changes:\n${m.edits.map((e) => `- "${e.from}" -> "${e.to}"`).join('\n')}`);
+  if (m.bankLines?.length) parts.push(`Comment bank lines:\n${m.bankLines.map((b) => `- ${b.text}`).join('\n')}`);
   return parts.filter(Boolean).join('\n\n');
 }
 
 /** Ideas and answers. May suggest changes, but never changes the comment itself. */
-export async function askChat({ messages, comment, subject, level, ...student }: ChatRequest): Promise<{ reply: string; sentences: string[]; edits: Edit[] }> {
+export async function askChat({ messages, comment, subject, level, sections, ...student }: ChatRequest): Promise<{
+  reply: string;
+  sentences: string[];
+  edits: Edit[];
+  bankLines: BankLine[];
+}> {
   const history = messages.slice(-MAX_MESSAGES).map((m) => ({
     role: m.role,
     content: (m.role === 'assistant' ? replyAsText(m) : m.text).slice(0, MAX_INPUT_CHARS - 200),
   }));
-  const reply = await askAi<{ reply?: string; sentences?: string[]; edits?: Edit[] }>('chat', student, {}, {
+  const reply = await askAi<{ reply?: string; sentences?: string[]; edits?: Edit[]; bankLines?: BankLine[] }>('chat', student, {}, {
     messages: history,
     comment: comment.slice(0, MAX_INPUT_CHARS - 200),
     subject: subject.slice(0, 100),
     level,
+    sections: sections.slice(0, 30).map((t) => t.slice(0, 100)),
   });
-  return { reply: reply.reply ?? '', sentences: reply.sentences ?? [], edits: matchingEdits(comment, reply.edits) };
+  // Bank lines are for any student, so the name goes back to {name}.
+  const toToken = (text: string) => anonymize(text, student.studentName).split(STUDENT_PLACEHOLDER).join('{name}');
+  return {
+    reply: reply.reply ?? '',
+    sentences: reply.sentences ?? [],
+    edits: matchingEdits(comment, reply.edits),
+    bankLines: (reply.bankLines ?? []).map((b) => ({ ...b, text: toToken(b.text) })),
+  };
 }

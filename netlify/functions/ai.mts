@@ -14,6 +14,8 @@ const MAX_NOTE_CHARS = 500;
 const MAX_MESSAGES = 10;
 const MAX_EDITS = 8;
 const PLACEHOLDER = '[Student]';
+const MAX_SECTIONS = 30;
+const MAX_BANK_LINES = 6;
 
 const PRONOUNS = { he: 'he/him', she: 'she/her', they: 'they/them' } as const;
 type Pronouns = keyof typeof PRONOUNS;
@@ -51,7 +53,9 @@ ${SHARED_RULES}
 - Put up to 4 new sentences ready to add to the comment in "sentences", or none when they would not help. Each one stands alone and uses ${PLACEHOLDER} for the student.
 - When the teacher asks you to change the comment, or a change would clearly help, also put the changes in "edits" so the teacher can use them with one click. Otherwise leave "edits" empty.
 - For each edit, "from" is copied exactly, character for character, from the current comment: a sentence, a line, or a few lines in a row. "to" is the new text, keeping line breaks where they belong (use a blank line between paragraphs). Use "" for "to" to remove the text. "why" says what it does in 2 to 4 words.
-- Edits do not overlap and are listed in the order they appear in the comment. Keep the teacher's meaning in edits: do not add facts about the student.`;
+- Edits do not overlap and are listed in the order they appear in the comment. Keep the teacher's meaning in edits: do not add facts about the student.
+- Only when the teacher asks for comment bank lines (lines to reuse for any student), put up to 6 in "bank_lines" and leave "sentences" empty. Otherwise leave "bank_lines" empty.
+- A bank line suits any student at that level and says nothing only this student did. Write {name} for the student, never ${PLACEHOLDER}, and {their}, {them} or {themselves} for pronouns. Do not use he, she or they: write {name} instead. Set "section" to the title of the bank section it fits best, copied exactly, or "" if none fits.`;
 
 /** The teacher's saved tone notes come after the fixed rules, so they cannot remove them. */
 function withStyle(system: string, style: string): string {
@@ -132,18 +136,28 @@ const CHAT_FORMAT = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['reply', 'sentences', 'edits'],
+    required: ['reply', 'sentences', 'edits', 'bank_lines'],
     properties: {
       reply: { type: 'string' },
       sentences: { type: 'array', items: { type: 'string' } },
       edits: EDITS_FORMAT.schema.properties.edits,
+      bank_lines: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['text', 'section'],
+          properties: { text: { type: 'string' }, section: { type: 'string' } },
+        },
+      },
     },
   },
 } as const;
 
-function chatContext(subject: string, level: string, pronouns: Pronouns, comment: string): string {
+function chatContext(subject: string, level: string, pronouns: Pronouns, comment: string, sections: string[]): string {
   const lines = [
     `Subject: ${subject}`,
+    sections.length ? `Comment bank sections for this subject: ${sections.join('; ')}` : 'No comment bank sections yet.',
     level ? `Proficiency level chosen: ${level}` : 'No proficiency level chosen yet.',
     `The student uses ${PRONOUNS[pronouns]} pronouns.`,
     comment.trim() ? `The teacher's comment so far:\n<comment>\n${comment}\n</comment>` : 'The comment is empty so far.',
@@ -194,8 +208,9 @@ function build(body: Body, model: string): Built | null {
   }
 
   if (action === 'chat') {
-    const { messages, subject, level = '', comment = '' } = body;
+    const { messages, subject, level = '', comment = '', sections = [] } = body;
     if (!isText(subject, 100) || !isText(level, 40) || !isText(comment, MAX_INPUT_CHARS)) return null;
+    if (!Array.isArray(sections) || sections.length > MAX_SECTIONS || !sections.every((t) => isText(t, 100))) return null;
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES) return null;
     const valid = messages.every(
       (m) => m && (m.role === 'user' || m.role === 'assistant') && isText(m.content, MAX_INPUT_CHARS) && m.content.trim(),
@@ -206,7 +221,7 @@ function build(body: Body, model: string): Built | null {
       params: {
         ...base,
         instructions: withStyle(CHAT_SYSTEM, style.trim()),
-        input: [{ role: 'developer', content: chatContext(subject, level, p, comment) }, ...history],
+        input: [{ role: 'developer', content: chatContext(subject, level, p, comment, sections) }, ...history],
         text: { format: CHAT_FORMAT },
       },
       structured: true,
@@ -215,6 +230,15 @@ function build(body: Body, model: string): Built | null {
   }
 
   return null;
+}
+
+/** Keeps only well-formed comment bank lines from the model's JSON. */
+function cleanBankLines(value: unknown): { text: string; section: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((b) => b && typeof b.text === 'string' && b.text.trim() && typeof b.section === 'string')
+    .map((b) => ({ text: (b.text as string).trim(), section: (b.section as string).trim() }))
+    .slice(0, MAX_BANK_LINES);
 }
 
 /** Keeps only well-formed edits from the model's JSON. */
@@ -274,8 +298,9 @@ export default async (req: Request): Promise<Response> => {
       return json({ error: 'The AI sent back something unexpected. Please try again.' }, 502);
     }
     if (body.action === 'polish') return json({ edits: cleanEdits(parsed) });
-    const { reply, sentences } = parsed as { reply?: unknown; sentences?: unknown };
+    const { reply, sentences, bank_lines } = parsed as { reply?: unknown; sentences?: unknown; bank_lines?: unknown };
     return json({
+      bankLines: cleanBankLines(bank_lines),
       edits: cleanEdits(parsed),
       reply: typeof reply === 'string' ? reply.trim() : '',
       sentences: Array.isArray(sentences) ? sentences.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4) : [],

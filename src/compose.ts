@@ -1,4 +1,5 @@
-import { appendLine, BULLET, fillLine, isBullet, removeAt, stripBullet } from './text';
+import { fillLine } from './pronouns';
+import { appendLine, BULLET, isBullet, removeAt, stripBullet } from './text';
 import type { CommentList, Pronouns, SectionKind } from './types';
 
 /** One comment bank section with {name} and pronouns already filled in, in bank order. */

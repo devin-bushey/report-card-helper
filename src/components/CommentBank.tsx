@@ -108,7 +108,7 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
         <>
           <p className="muted small">
             Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> for the student's name, and{' '}
-            <code>{'{their}'}</code>, <code>{'{them}'}</code> or <code>{'{themselves}'}</code> for pronouns. Start a
+            <code>{'{pronoun}'}</code>, <code>{'{their}'}</code>, <code>{'{them}'}</code> or <code>{'{themselves}'}</code> for pronouns. Start a
             line with <code>• </code> or <code>- </code> for a bullet. One line can hold a whole list: put each part on
             its own row. Each section's type sets how its lines are added.
           </p>

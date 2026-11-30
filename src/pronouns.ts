@@ -129,6 +129,55 @@ export function swapPronouns(text: string, from: Pronouns, to: Pronouns): string
   return out + text.slice(at);
 }
 
+// What each word in a pronoun token means. Null words ("her", "pronoun") are worked out from the next word.
+const TOKEN_ROLES: Record<string, Role | null> = {
+  they: 'subject', he: 'subject', she: 'subject',
+  them: 'object', him: 'object',
+  their: 'det', his: 'det',
+  theirs: 'pron', hers: 'pron',
+  themselves: 'refl', themself: 'refl', himself: 'refl', herself: 'refl',
+  her: null, pronoun: null, pronouns: null,
+};
+const PRONOUN_TOKEN = /\{([a-z]+(?:\/[a-z]+)*)\}(?:(\s+)(\p{L}+(?:['’]\p{L}+)?))?/giu;
+const SENTENCE_START = /(^|[.!?]\s+|\n)\s*(?:[-•]\s+)?(?:\*\*)?$/;
+
+/**
+ * Fills {name} and pronoun tokens for one student. Takes {their}, {them}, {themselves}, words like
+ * {her} or {his/her}, and {pronoun}, which becomes "she" at the start of a sentence, "her" before a
+ * noun ("{pronoun} writing") and "her" as an object ("support {pronoun} to"). The verb after a subject
+ * is matched ("{pronoun} is" to "they are"). A capital in the token, or a sentence start, keeps a capital.
+ */
+export function fillLine(text: string, name: string, pronouns: Pronouns = 'they'): string {
+  return text
+    .replace(/\{name\}/gi, name.trim() || 'Student')
+    .replace(PRONOUN_TOKEN, (match, inner: string, gap: string | undefined, next: string | undefined, at: number) => {
+      const parts = inner.toLowerCase().split('/');
+      if (!parts.every((w) => w in TOKEN_ROLES)) return match;
+      const first = parts[0];
+      const after = next ? next.toLowerCase().replace(/’/g, "'") : null;
+      const atStart = SENTENCE_START.test(text.slice(0, at));
+      let role = TOKEN_ROLES[first];
+      if (role === 'det' && first === 'his' && after === null) role = 'pron';
+      if (!role) {
+        if (first.startsWith('pronoun') && atStart) role = 'subject';
+        else role = after === null || AFTER_OBJECT.has(after) ? 'object' : 'det';
+      }
+      let word = FORMS[pronouns][role];
+      if (atStart || inner[0] !== inner[0].toLowerCase()) word = word[0].toUpperCase() + word.slice(1);
+      if (!next || !after) return word;
+
+      let verb = next;
+      const tokenPlural = first === 'they';
+      if (role === 'subject' && tokenPlural !== (pronouns === 'they') && !NOT_VERBS.has(after) && !isAdverb(after)) {
+        verb = pronouns === 'they' ? toPlural(after) : toSingular(after);
+        if (next.includes('’')) verb = verb.replace(/'/g, '’');
+        if (next[0] !== next[0].toLowerCase()) verb = verb[0].toUpperCase() + verb.slice(1);
+        if (verb.toLowerCase() === after) verb = next;
+      }
+      return word + gap + verb;
+    });
+}
+
 const PRONOUN_SETS: Record<Pronouns, Set<string>> = {
   she: words('she her hers herself'),
   he: words('he him his himself'),

@@ -3,7 +3,7 @@ import { askChat, NotSignedInError, type BankLine } from '../ai';
 import { AI_SECTION_TITLE } from '../store';
 import type { CommentList, Pronouns } from '../types';
 
-const TOKEN = /(\{(?:name|their|them|themselves)\})/i;
+const TOKEN = /(\{[a-z]+(?:\/[a-z]+)*\})/i;
 
 /** Shows {name} and pronoun tokens as small chips, so the line reads as a template. */
 function Template({ text }: { text: string }) {

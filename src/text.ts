@@ -1,7 +1,3 @@
-import type { Pronouns } from './types';
-
-const NAME_TOKEN = /\{name\}/gi;
-
 /** Hidden cap on comment length, so a huge paste can't bloat the saved data. */
 export const MAX_COMMENT_WORDS = 5000;
 
@@ -18,22 +14,6 @@ export function capWords(text: string): string {
 
 /** Placeholder sent to the AI in place of the student's name. */
 export const STUDENT_PLACEHOLDER = '[Student]';
-
-const PRONOUN_WORDS: Record<Pronouns, Record<'their' | 'them' | 'themselves', string>> = {
-  she: { their: 'her', them: 'her', themselves: 'herself' },
-  he: { their: 'his', them: 'him', themselves: 'himself' },
-  they: { their: 'their', them: 'them', themselves: 'themselves' },
-};
-
-/** Fills {name}, {their}, {them} and {themselves} for one student. A capital in the token keeps a capital. */
-export function fillLine(text: string, name: string, pronouns: Pronouns = 'they'): string {
-  return text
-    .replace(NAME_TOKEN, name.trim() || 'Student')
-    .replace(/\{(their|them|themselves)\}/gi, (token, word: string) => {
-      const filled = PRONOUN_WORDS[pronouns][word.toLowerCase() as 'their'];
-      return token[1] === token[1].toUpperCase() ? filled[0].toUpperCase() + filled.slice(1) : filled;
-    });
-}
 
 /** What starts a list item. "- " typed by hand works too. */
 export const BULLET = '• ';

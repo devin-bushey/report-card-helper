@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import {
   addSubject, moveStudent, moveSubject, removeStudent, removeSubject, sortStudents,
-  renameSubject, resetStarterLists, setAiStyle, setSubjectGraded, updateStudent,
+  renameSubject, resetStarterLists, setAiStyle, setPronouns, setSubjectGraded, updateStudent,
 } from '../store';
 import { MAX_STYLE_CHARS } from '../ai';
 import { DEFAULT_AI_STYLE } from '../seed';
-import type { AppData, Pronouns } from '../types';
+import { PRONOUN_LABELS } from '../pronouns';
+import type { AppData, Pronouns, Student } from '../types';
 import Account from './Account';
 import AddStudents from './AddStudents';
 import Backup from './Backup';
@@ -21,6 +22,16 @@ interface Props {
 
 export default function Settings({ data, update, email, onSignOut }: Props) {
   const [newSubject, setNewSubject] = useState('');
+  const [pronounNote, setPronounNote] = useState('');
+
+  /** Changes pronouns and rewrites the student's comments to match. */
+  const changePronouns = (s: Student, to: Pronouns) => {
+    const after = setPronouns(data, s.id, to);
+    const n = Object.entries(after.comments[s.id] ?? {}).filter(([k, v]) => v !== data.comments[s.id]?.[k]).length;
+    update((d) => setPronouns(d, s.id, to));
+    const name = s.name.trim() || 'this student';
+    setPronounNote(n ? `Changed ${name}'s ${n === 1 ? 'comment' : `${n} comments`} to ${PRONOUN_LABELS[to]}.` : '');
+  };
 
   return (
     <div className="settings">
@@ -36,7 +47,8 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
         intro={
           <>
             Paste a list with one name per line to add the whole class. The Write page lists them in this order. Pronouns
-            fill in {'{their}'} and similar words in comment lines, and guide the AI.
+            fill in {'{their}'} and similar words in comment lines, change with Copy to next, and guide the AI. Changing
+            a student's pronouns also changes them in that student's comments.
           </>
         }
       >
@@ -53,7 +65,7 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
                 />
                 <select
                   value={s.pronouns}
-                  onChange={(e) => update((d) => updateStudent(d, s.id, { pronouns: e.target.value as Pronouns }))}
+                  onChange={(e) => changePronouns(s, e.target.value as Pronouns)}
                   aria-label={`Pronouns for ${s.name}`}
                 >
                   <option value="they">they/them</option>
@@ -87,6 +99,11 @@ export default function Settings({ data, update, email, onSignOut }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {pronounNote && (
+          <p className="muted small" role="status">
+            {pronounNote}
+          </p>
         )}
         <AddStudents students={data.students} update={update} />
         {data.students.length > 1 && (

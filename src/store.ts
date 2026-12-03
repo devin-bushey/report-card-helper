@@ -2,6 +2,7 @@ import {
   createSeedData, createStarterSubject, DEFAULT_AI_STYLE, oldProficiencyLines, starterGraded, starterListsFor,
 } from './seed';
 import { capWords } from './text';
+import { pronounsUsed, swapPronouns } from './pronouns';
 import type { AppData, ByStudent, CommentList, Level, Pronouns, SectionKind, Status, Student, Subject } from './types';
 
 export const STORAGE_KEY = 'report-card-helper:data';
@@ -205,6 +206,25 @@ export function updateStudent(
   patch: Partial<{ name: string; pronouns: Pronouns }>,
 ): AppData {
   return { ...d, students: d.students.map((s) => (s.id === id ? { ...s, ...patch } : s)) };
+}
+
+/**
+ * Changes a student's pronouns and rewrites their comments to match, so the comment bank still
+ * finds its lines in them. A done comment's saved copy changes too, so it isn't shown as edited.
+ */
+export function setPronouns(d: AppData, id: string, to: Pronouns): AppData {
+  const student = d.students.find((s) => s.id === id);
+  if (!student || student.pronouns === to) return d;
+  const fix = (text: string) => swapPronouns(text, pronounsUsed(text, student.pronouns), to, student.name);
+  const comments = Object.fromEntries(Object.entries(d.comments[id] ?? {}).map(([k, v]) => [k, fix(v)]));
+  const done = Object.fromEntries(
+    Object.entries(d.done[id] ?? {}).map(([k, v]) => [k, v === d.comments[id]?.[k] ? comments[k] : v]),
+  );
+  return {
+    ...updateStudent(d, id, { pronouns: to }),
+    comments: { ...d.comments, [id]: comments },
+    done: { ...d.done, [id]: done },
+  };
 }
 
 export function removeStudent(d: AppData, id: string): AppData {

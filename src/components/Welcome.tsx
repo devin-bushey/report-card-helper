@@ -6,7 +6,7 @@ const CMD = MAC ? '⌘' : 'Ctrl';
 
 /** One shown at random each time Help opens. */
 const TIPS = [
-  'Pasted a comment from another student? Fix name in Ask AI swaps in the right name and pronouns.',
+  'Pasted a comment from another student? Fix name & pronouns in Ask AI swaps in the right name and pronouns.',
   'Change your style notes in Settings to make Polish and Shorten sound more like you.',
   'Save a line you keep typing: Ask AI can suggest bank lines, or add your own with ✎ Edit.',
   'Download a backup from Settings before a big change. Snacks are optional.',

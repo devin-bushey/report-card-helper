@@ -17,8 +17,7 @@ import {
 import { useCloudSync, type SyncStatus } from './useCloudSync';
 import { addFromSection, fillSection, isLineUsed, removeFromSection } from './compose';
 import { copyComment as copyFormatted } from './writeUp';
-import { swapName } from './text';
-import { swapPronouns } from './pronouns';
+import { commentFor } from './pronouns';
 import { findLevel, type AppData, type Subject } from './types';
 
 export default function App() {
@@ -153,7 +152,7 @@ export default function App() {
   const copyToNext = () => {
     if (!student || !subject || !upNext || !comment.trim()) return;
     const to = upNext;
-    const text = swapPronouns(swapName(comment, student.name, to.name.trim()), student.pronouns, to.pronouns);
+    const text = commentFor(comment, student, to);
     update((d) => setComment(d, to.id, subject.id, text));
     setSelectedStudentId(to.id);
   };

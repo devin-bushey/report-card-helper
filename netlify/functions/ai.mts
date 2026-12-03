@@ -20,6 +20,17 @@ const MAX_BANK_LINES = 6;
 const PRONOUNS = { he: 'he/him', she: 'she/her', they: 'they/them' } as const;
 type Pronouns = keyof typeof PRONOUNS;
 
+/** Every form of each set, with verbs to match. */
+const PRONOUN_FORMS: Record<Pronouns, string> = {
+  he: '"he", "him", "his" and "himself", with verbs like "he is", "he has", "he shares"',
+  she: '"she", "her", "hers" and "herself", with verbs like "she is", "she has", "she shares"',
+  they: '"they", "them", "their", "theirs" and "themselves", with plural verbs like "they are", "they have", "they share"',
+};
+
+/** How to refer to the student after their name. */
+const pronounGuide = (pronouns: Pronouns) =>
+  `The student uses ${PRONOUNS[pronouns]} pronouns: ${PRONOUN_FORMS[pronouns]}. Never use other pronouns for the student. "They" and "their" for classmates or the class are fine.`;
+
 /** One-click tones for Polish. Keep the ids in sync with TONES in src/ai.ts. */
 const TONES = {
   warmer: 'Make it warmer and more personal, as if the teacher is talking to the family.',
@@ -56,7 +67,8 @@ ${SHARED_RULES}
 - For each edit, "from" is copied exactly, character for character, from the current comment: a sentence, a line, or a few lines in a row. "to" is the new text, keeping line breaks where they belong (use a blank line between paragraphs). Use "" for "to" to remove the text. "why" says what it does in 2 to 4 words.
 - Edits do not overlap and are listed in the order they appear in the comment. Keep the teacher's meaning in edits: do not add facts about the student.
 - Only when the teacher asks for comment bank lines (lines to reuse for any student), put up to 6 in "bank_lines" and leave "sentences" empty. Otherwise leave "bank_lines" empty.
-- A bank line suits any student at that level and says nothing only this student did. Write {name} for the student, never ${PLACEHOLDER}, and {their}, {them} or {themselves} for pronouns. Do not use he, she or they: write {name} instead. Set "section" to the title of the bank section it fits best, copied exactly, or "" if none fits.`;
+- For the student in "reply", "sentences" and "edits", use only the pronouns given in the context, with verbs that match them.
+- A bank line suits any student at that level and says nothing only this student did. Write {name} for the student, never ${PLACEHOLDER}. Bank lines are used for students with any pronouns, so for pronouns write {they}, {them}, {their}, {theirs} or {themselves}, with the verbs that go with "they" (for example "{they} are", "{they} share"). The app fills in each student's own pronouns and verbs. Never write he, she, him, her, his, hers, or a plain they, them or their for the student. Set "section" to the title of the bank section it fits best, copied exactly, or "" if none fits.`;
 
 /** The teacher's saved tone notes come after the fixed rules, so they cannot remove them. */
 function withStyle(system: string, style: string): string {
@@ -70,7 +82,7 @@ ${style}
 }
 
 const pronounRule = (pronouns: Pronouns) =>
-  `Use ${PLACEHOLDER} the first time the student is mentioned. After that, you may use ${PRONOUNS[pronouns]} pronouns for the student.`;
+  `Use ${PLACEHOLDER} the first time the student is mentioned. After that, you may use pronouns. ${pronounGuide(pronouns)}`;
 
 const request = (note: string) => (note ? `\n\n<teacher_request>\n${note}\n</teacher_request>` : '');
 
@@ -92,7 +104,7 @@ function polishPrompt(text: string, pronouns: Pronouns, tone: Tone | '', note: s
     ? `${TONES[tone]} Change the sentences that need it most, up to ${MAX_EDITS}.`
     : note
       ? `Change the sentences that need it most to meet the teacher's request, up to ${MAX_EDITS}.`
-      : 'Suggest up to 5 changes that clearly help: remove repetition, vary how sentences begin, fix grammar, or make the wording clearer. If the comment is already good, suggest fewer or none.';
+      : "Suggest up to 5 changes that clearly help: remove repetition, vary how sentences begin, fix grammar, fix pronouns or verbs that don't match the student's pronouns, or make the wording clearer. If the comment is already good, suggest fewer or none.";
   return `Suggest changes to this comment, one sentence at a time. ${goal}${note ? NOTE_RULE : ''}
 
 For each change:
@@ -160,7 +172,7 @@ function chatContext(subject: string, level: string, pronouns: Pronouns, comment
     `Subject: ${subject}`,
     sections.length ? `Comment bank sections for this subject: ${sections.join('; ')}` : 'No comment bank sections yet.',
     level ? `Proficiency level chosen: ${level}` : 'No proficiency level chosen yet.',
-    `The student uses ${PRONOUNS[pronouns]} pronouns.`,
+    `${pronounGuide(pronouns)} Write ${PLACEHOLDER} the first time the student is mentioned in each sentence you suggest.`,
     comment.trim() ? `The teacher's comment so far:\n<comment>\n${comment}\n</comment>` : 'The comment is empty so far.',
   ];
   return `What the teacher is working on:\n${lines.join('\n')}`;

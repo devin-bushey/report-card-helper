@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { askChat, NotSignedInError, type ChatMessage } from '../ai';
-import { fixNameAndPronouns } from '../pronouns';
+import { fixNameAndPronouns, PRONOUN_LABELS } from '../pronouns';
 import { isUsed, replaceOnce } from '../text';
 import type { CommentList, Student } from '../types';
 import AiSuggestions, { applyAll, type Suggestion } from './AiSuggestions';
@@ -108,6 +108,14 @@ export default function AskAi({
   ];
   // Runs here, not in the AI: a pasted comment has another student's name, which the AI must never get.
   const fix = fixNameAndPronouns(comment, student, classmates);
+  const ownName = studentName.trim().replace(/(^|[\s-])(\p{L})/gu, (_, gap: string, c: string) => gap + c.toUpperCase()) || 'this student';
+  const own = PRONOUN_LABELS[student.pronouns];
+  const changes = fix
+    ? [fix.fromName && `${fix.fromName} to ${ownName}`, fix.fromPronouns && `${PRONOUN_LABELS[fix.fromPronouns]} to ${own}`].filter(Boolean)
+    : [];
+  const fixTitle = !fix
+    ? `Nothing to fix: the comment already uses ${ownName}'s name and ${own} pronouns.`
+    : `${changes.length ? `Changes ${changes.join(' and ')}` : `Capitalizes ${ownName}`} right away. Undo puts it back.`;
 
   const send = async (text: string) => {
     const question = text.trim();
@@ -243,15 +251,11 @@ export default function AskAi({
           <button
             type="button"
             className="chip"
-            onClick={() => fix && onUseAiText(fix)}
+            onClick={() => fix && onUseAiText(fix.text)}
             disabled={busy || !fix}
-            title={
-              fix
-                ? `Changes another student's name and pronouns to ${studentName}'s right away. Undo puts it back.`
-                : `Nothing to fix: the comment already uses ${studentName}'s name and pronouns.`
-            }
+            title={fixTitle}
           >
-            Fix name
+            Fix name &amp; pronouns
           </button>
           {quick.map((q) => (
             <button key={q.label} type="button" className="chip chip-quiet" onClick={() => send(q.text)} disabled={busy} title={`Asks now: ${q.text}`}>

@@ -107,8 +107,11 @@ export default function CommentBank({ subjectId, lists, studentName, pronouns, c
       {editing ? (
         <>
           <p className="muted small">
-            Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> for the student's name, and{' '}
-            <code>{'{pronoun}'}</code>, <code>{'{their}'}</code>, <code>{'{them}'}</code> or <code>{'{themselves}'}</code> for pronouns. Start a
+            Rename, reorder or delete sections and lines. Write <code>{'{name}'}</code> for the student's name. For
+            pronouns, write <code>{'{they}'}</code>, <code>{'{them}'}</code>, <code>{'{their}'}</code>,{' '}
+            <code>{'{themselves}'}</code>, <code>{'{he/she}'}</code>, <code>{'{his/her}'}</code> or{' '}
+            <code>{'{pronoun}'}</code>; each becomes the student's own, with verbs to match. Plain "she" or "he"
+            lines work too. Start a
             line with <code>• </code> or <code>- </code> for a bullet. One line can hold a whole list: put each part on
             its own row. Each section's type sets how its lines are added.
           </p>
